@@ -287,6 +287,188 @@
     return Math.min(12 + sw * 3, Math.max(4, len * 0.5));
   }
 
+  /* ---------------- Traços de llapis tancats ---------------- */
+  /** Simplifica un traç (Ramer–Douglas–Peucker) per fer més ràpida la detecció de creuaments. */
+  function simplifyPts(pts, tol) {
+    if (pts.length < 3) return pts.slice();
+    const keep = new Uint8Array(pts.length);
+    keep[0] = keep[pts.length - 1] = 1;
+    const stack = [[0, pts.length - 1]];
+    while (stack.length) {
+      const [a, b] = stack.pop();
+      let maxD = 0, idx = -1;
+      for (let i = a + 1; i < b; i++) {
+        const d = segDist(pts[i], pts[a], pts[b]);
+        if (d > maxD) { maxD = d; idx = i; }
+      }
+      if (maxD > tol && idx > 0) { keep[idx] = 1; stack.push([a, idx], [idx, b]); }
+    }
+    return pts.filter((_, i) => keep[i]);
+  }
+  /** Distància del punt p al segment a–b, i el punt més proper. */
+  function segProj(p, a, b) {
+    const vx = b[0] - a[0], vy = b[1] - a[1];
+    const l2 = vx * vx + vy * vy;
+    let t = l2 ? ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / l2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const q = [a[0] + vx * t, a[1] + vy * t];
+    return { d: Math.hypot(p[0] - q[0], p[1] - q[1]), q };
+  }
+  const segDist = (p, a, b) => segProj(p, a, b).d;
+  function segCross(a, b, c, d) {
+    const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]];
+    const den = r[0] * s[1] - r[1] * s[0];
+    if (Math.abs(den) < 1e-9) return null;
+    const t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / den;
+    const u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den;
+    if (t < 0 || t > 1 || u < 0 || u > 1) return null;
+    return [a[0] + r[0] * t, a[1] + r[1] * t];
+  }
+  function polyArea(p) {
+    let s = 0;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) s += (p[j][0] + p[i][0]) * (p[j][1] - p[i][1]);
+    return Math.abs(s / 2);
+  }
+  /**
+   * Zona tancada d'un traç de llapis, o null si no en té: quan l'inici toca el final,
+   * quan un extrem toca el mateix traç o quan el traç es creua. Si n'hi ha diverses,
+   * la més gran. Retorna els punts del contorn (coordenades relatives a l'element).
+   */
+  function freedrawLoop(el) {
+    const c = cacheFor(el);
+    if (c.loop !== undefined) return c.loop;
+    c.loop = null;
+    const raw = el.points || [];
+    if (raw.length < 4) return null;
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    for (const p of raw) { x1 = Math.min(x1, p[0]); y1 = Math.min(y1, p[1]); x2 = Math.max(x2, p[0]); y2 = Math.max(y2, p[1]); }
+    const diag = Math.hypot(x2 - x1, y2 - y1);
+    if (diag < 8) return null;
+    const sw = freedrawWidth(el.strokeWidth || 1);
+    const pts = simplifyPts(raw, Math.max(0.4, diag / 600));
+    const n = pts.length;
+    if (n < 3) return null;
+    const cands = [];
+    // 1) L'inici i el final es toquen
+    const closeTol = Math.max(10, sw * 3, diag * 0.06);
+    if (Math.hypot(pts[0][0] - pts[n - 1][0], pts[0][1] - pts[n - 1][1]) <= closeTol) cands.push(pts.slice());
+    // 2) El traç es creua
+    const bbs = [];
+    for (let i = 0; i < n - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      bbs.push([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]);
+    }
+    for (let i = 0; i < n - 1; i++) {
+      const bi = bbs[i];
+      for (let j = i + 2; j < n - 1; j++) {
+        const bj = bbs[j];
+        if (bj[0] > bi[2] || bj[2] < bi[0] || bj[1] > bi[3] || bj[3] < bi[1]) continue;
+        const X = segCross(pts[i], pts[i + 1], pts[j], pts[j + 1]);
+        if (X) cands.push([X].concat(pts.slice(i + 1, j + 1)));
+      }
+    }
+    // 3) Un extrem toca el mateix traç (sense creuar-lo)
+    const touchTol = Math.max(4, sw * 1.5 + 2);
+    const tipLen = closeTol * 2; // no es compta el tros de traç tocant a l'extrem
+    let acc = 0;
+    for (let k = n - 2; k >= 0; k--) {
+      acc += Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]);
+      if (acc < tipLen) continue;
+      const pr = segProj(pts[n - 1], pts[k], pts[k + 1]);
+      if (pr.d <= touchTol) { cands.push([pr.q].concat(pts.slice(k + 1))); break; }
+    }
+    acc = 0;
+    for (let k = 0; k < n - 1; k++) {
+      acc += Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]);
+      if (acc < tipLen) continue;
+      const pr = segProj(pts[0], pts[k], pts[k + 1]);
+      if (pr.d <= touchTol) { cands.push(pts.slice(0, k + 1).concat([pr.q])); break; }
+    }
+    let best = null, bestA = Math.max(36, sw * sw * 4);
+    for (const p of cands) {
+      if (p.length < 3) continue;
+      const a = polyArea(p);
+      if (a > bestA) { bestA = a; best = p; }
+    }
+    c.loop = best;
+    return best;
+  }
+  /** El punt (relatiu a l'element) és dins de la zona tancada del traç? */
+  function insideFreedraw(el, lx, ly) {
+    const p = freedrawLoop(el);
+    if (!p) return false;
+    let inside = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const xi = p[i][0], yi = p[i][1], xj = p[j][0], yj = p[j][1];
+      if ((yi > ly) !== (yj > ly) && lx < ((xj - xi) * (ly - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+
+  /* ---------------- Formes fusionades ---------------- */
+  /** Anells de la forma fusionada, a la mida actual de l'element. */
+  function pathRings(el) {
+    const c = cacheFor(el);
+    if (!c.rings) {
+      c.rings = [];
+      for (const poly of el.polys || []) for (const ring of poly) c.rings.push(ring.map((p) => [p[0] * el.w, p[1] * el.h]));
+    }
+    return c.rings;
+  }
+  /** El punt (relatiu a l'element, sense girar) és dins de la forma? (regla parell-senar) */
+  function insidePath(el, lx, ly) {
+    let inside = false;
+    for (const p of pathRings(el)) {
+      for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+        const xi = p[i][0], yi = p[i][1], xj = p[j][0], yj = p[j][1];
+        if ((yi > ly) !== (yj > ly) && lx < ((xj - xi) * (ly - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+    }
+    return inside;
+  }
+
+  /* ---------------- Polígons regulars ---------------- */
+  const MIN_SIDES = 3, MAX_SIDES = 24;
+  const clampSides = (n) => Math.max(MIN_SIDES, Math.min(MAX_SIDES, Math.round(+n) || 5));
+  /**
+   * Vèrtexs del polígon regular de n cares que omple la caixa de l'element.
+   * Els de cares senars tenen un vèrtex a dalt; els parells, una cara plana a baix.
+   */
+  function polygonPoints(el) {
+    const c = cacheFor(el);
+    if (!c.pp) {
+      const n = clampSides(el.sides);
+      const a0 = -Math.PI / 2 + (n % 2 === 0 ? Math.PI / n : 0);
+      const u = [];
+      for (let i = 0; i < n; i++) u.push([Math.cos(a0 + (2 * Math.PI * i) / n), Math.sin(a0 + (2 * Math.PI * i) / n)]);
+      let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+      for (const p of u) { x1 = Math.min(x1, p[0]); y1 = Math.min(y1, p[1]); x2 = Math.max(x2, p[0]); y2 = Math.max(y2, p[1]); }
+      c.pp = u.map((p) => [((p[0] - x1) / (x2 - x1)) * el.w, ((p[1] - y1) / (y2 - y1)) * el.h]);
+    }
+    return c.pp;
+  }
+  /**
+   * Costats d'una figura (coordenades de l'element, sense girar): rectangle de cantonades
+   * rectes (dalt, dreta, baix, esquerra), rombe i polígons. null si no en té de rectes.
+   */
+  function shapeSides(el) {
+    let pts = null;
+    if (el.type === 'rectangle' && el.roundness !== 'round') pts = [[0, 0], [el.w, 0], [el.w, el.h], [0, el.h]];
+    else if (el.type === 'diamond') pts = [[el.w / 2, 0], [el.w, el.h / 2], [el.w / 2, el.h], [0, el.h / 2]];
+    else if (el.type === 'polygon') pts = polygonPoints(el);
+    if (!pts) return null;
+    return pts.map((p, i) => [p, pts[(i + 1) % pts.length]]);
+  }
+  function insidePolygonEl(el, lx, ly) {
+    const p = polygonPoints(el);
+    let inside = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const xi = p[i][0], yi = p[i][1], xj = p[j][0], yj = p[j][1];
+      if ((yi > ly) !== (yj > ly) && lx < ((xj - xi) * (ly - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+
   function buildOps(el) {
     const rnd = SK.rng(el.seed || 1);
     const sw = el.strokeWidth || 1;
@@ -296,15 +478,16 @@
     switch (el.type) {
       case 'rectangle':
       case 'ellipse':
-      case 'diamond': {
+      case 'diamond':
+      case 'polygon': {
         const w = el.w, h = el.h, r = effRoughness(el);
         let clean, rough;
         if (el.type === 'rectangle') {
           const rad = el.roundness === 'round' ? Math.min(32, Math.min(w, h) * 0.25) : 0;
           clean = SK.roundedRect(w, h, rad, 0);
           rough = SK.roundedRect(w, h, rad, r, rnd, single);
-        } else if (el.type === 'diamond') {
-          const pts = [[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]];
+        } else if (el.type === 'diamond' || el.type === 'polygon') {
+          const pts = el.type === 'polygon' ? polygonPoints(el) : [[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]];
           clean = SK.polygon(pts, 0);
           rough = SK.polygon(pts, r, rnd, single);
         } else {
@@ -322,7 +505,17 @@
             ops.push({ t: 'hachure', clip: clean, d, width: Math.max(1, sw * 0.5) });
           }
         }
-        ops.push({ t: 'stroke', d: rough, clean, width: sw, dash });
+        // Colors per costat: cada costat es dibuixa a part amb el seu color (o sense línia)
+        const sides = el.sideStrokes && el.sideStrokes.some((c) => c != null) ? shapeSides(el) : null;
+        if (sides) {
+          sides.forEach(([a, b], i) => {
+            const c = el.sideStrokes[i];
+            ops.push({
+              t: 'stroke', d: SK.line(a[0], a[1], b[0], b[1], r, rnd, single),
+              clean: 'M' + a[0] + ' ' + a[1] + 'L' + b[0] + ' ' + b[1], width: sw, dash, color: c == null ? null : c,
+            });
+          });
+        } else ops.push({ t: 'stroke', d: rough, clean, width: sw, dash });
         break;
       }
       case 'line':
@@ -340,9 +533,44 @@
         }
         break;
       }
-      case 'freedraw':
+      case 'path': {
+        const w = el.w, h = el.h, r = effRoughness(el);
+        const rings = pathRings(el);
+        const clean = rings.map((rg) => 'M' + rg.map((p) => Math.round(p[0] * 100) / 100 + ' ' + Math.round(p[1] * 100) / 100).join('L') + 'Z').join('');
+        // Contorn «a mà»: abans se simplifica, perquè els arcs no quedin pelosos
+        const rough = r ? rings.map((rg) => SK.polygon(simplifyPts(rg.concat([rg[0]]), 0.8).slice(0, -1), r, rnd, single)).join('') : clean;
+        if (el.fill && el.fill !== 'transparent') {
+          if (el.fillStyle === 'solid') ops.push({ t: 'fill', d: clean, rule: 'evenodd' });
+          else {
+            const gap = Math.max(6, sw * 5);
+            const hr = Math.min(r, 1);
+            let d = SK.hachure(w, h, -41, gap, hr, rnd);
+            if (el.fillStyle === 'cross-hatch') d += SK.hachure(w, h, 49, gap, hr, rnd);
+            ops.push({ t: 'hachure', clip: clean, d, width: Math.max(1, sw * 0.5), rule: 'evenodd' });
+          }
+        }
+        ops.push({ t: 'stroke', d: rough, clean, width: sw, dash });
+        break;
+      }
+      case 'freedraw': {
+        // Si el traç es tanca, pot tenir fons (sòlid o ratllat), com les formes
+        const loop = el.fill && el.fill !== 'transparent' ? freedrawLoop(el) : null;
+        if (loop) {
+          const clip = SK.freehand(loop.concat([loop[0]])) + 'Z';
+          if (el.fillStyle === 'solid') ops.push({ t: 'fill', d: clip });
+          else {
+            let lx1 = Infinity, ly1 = Infinity, lx2 = -Infinity, ly2 = -Infinity;
+            for (const p of loop) { lx1 = Math.min(lx1, p[0]); ly1 = Math.min(ly1, p[1]); lx2 = Math.max(lx2, p[0]); ly2 = Math.max(ly2, p[1]); }
+            const gap = Math.max(6, sw * 5);
+            const hr = Math.min(el.roughness || 0, 1);
+            let d = SK.hachure(lx2 - lx1, ly2 - ly1, -41, gap, hr, rnd, lx1, ly1);
+            if (el.fillStyle === 'cross-hatch') d += SK.hachure(lx2 - lx1, ly2 - ly1, 49, gap, hr, rnd, lx1, ly1);
+            ops.push({ t: 'hachure', clip, d, width: Math.max(1, sw * 0.5) });
+          }
+        }
         ops.push({ t: 'stroke', d: SK.freehand(el.points), width: freedrawWidth(sw), dash: null });
         break;
+      }
       case 'text':
         ops.push({ t: 'text' });
         break;
@@ -465,8 +693,43 @@
     for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i], x, pad + i * lh + bo);
   }
 
+  /**
+   * Versió per al tema fosc d'una imatge feta amb «Converteix en imatge»: a cada píxel
+   * s'aplica la mateixa transformació de colors que als elements (themeColor).
+   */
+  const darkImgs = new Map();
+  function darkVariant(img, key) {
+    let c = darkImgs.get(key);
+    if (c) return c;
+    c = document.createElement('canvas');
+    c.width = img.naturalWidth || img.width;
+    c.height = img.naturalHeight || img.height;
+    const x = c.getContext('2d');
+    x.drawImage(img, 0, 0);
+    try {
+      const data = x.getImageData(0, 0, c.width, c.height);
+      const px = data.data;
+      const memo = new Map();
+      for (let i = 0; i < px.length; i += 4) {
+        if (!px[i + 3]) continue;
+        const k = (px[i] << 16) | (px[i + 1] << 8) | px[i + 2];
+        let v = memo.get(k);
+        if (v === undefined) {
+          const [h, s, l] = rgbToHsl(px[i], px[i + 1], px[i + 2]);
+          const [r, g, b] = hslToRgb(h, s * 0.92, Math.max(0, Math.min(1, 0.94 - 0.82 * l)));
+          v = (r << 16) | (g << 8) | b;
+          memo.set(k, v);
+        }
+        px[i] = v >> 16; px[i + 1] = (v >> 8) & 255; px[i + 2] = v & 255;
+      }
+      x.putImageData(data, 0, 0);
+    } catch (_) { /* si el navegador no ho deixa, es fa servir l'original */ }
+    darkImgs.set(key, c);
+    return c;
+  }
   function drawImage(ctx, el, theme, opts) {
-    const e = getImg(el.fileId, opts.files, opts.onImageLoad);
+    let e = getImg(el.fileId, opts.files, opts.onImageLoad);
+    if (e && e.ok && el.themed && theme === 'dark') e = { ok: true, img: darkVariant(e.img, el.fileId) };
     if (e && e.ok) {
       if (el.flipX || el.flipY) {
         ctx.save();
@@ -565,19 +828,20 @@
       switch (op.t) {
         case 'fill':
           ctx.fillStyle = fill;
-          ctx.fill(p2d(op, 'd'));
+          ctx.fill(p2d(op, 'd'), op.rule || 'nonzero');
           break;
         case 'hachure':
           ctx.save();
-          ctx.clip(p2d(op, 'clip'));
+          ctx.clip(p2d(op, 'clip'), op.rule || 'nonzero');
           ctx.strokeStyle = fill;
           ctx.lineWidth = op.width;
           ctx.setLineDash([]);
           ctx.stroke(p2d(op, 'd'));
           ctx.restore();
           break;
-        case 'stroke':
-          if (stroke === 'transparent') {
+        case 'stroke': {
+          const sc = op.color != null ? themeColor(op.color, theme) : stroke;
+          if (sc === 'transparent') {
             // Forma sense traç ni fons: a l'editor es mostra una vora tènue per poder-la trobar
             if (opts.ghost && op.clean && (!el.fill || el.fill === 'transparent')) {
               const z = opts.zoom || 1;
@@ -591,11 +855,12 @@
             }
             break;
           }
-          ctx.strokeStyle = stroke;
+          ctx.strokeStyle = sc;
           ctx.lineWidth = op.width;
           ctx.setLineDash(op.dash || []);
           ctx.stroke(p2d(op, 'd'));
           break;
+        }
         case 'text':
           drawText(ctx, el, stroke);
           break;
@@ -690,14 +955,15 @@
       let g = '<g transform="' + svgTransform(el, ox, oy) + '"' + (op100 < 100 ? ' opacity="' + op100 / 100 + '"' : '') + '>';
       for (const op of getOps(el)) {
         if (op.t === 'fill') {
-          g += '<path d="' + op.d + '" fill="' + fill + '" stroke="none"/>';
+          g += '<path d="' + op.d + '" fill="' + fill + '" stroke="none"' + (op.rule ? ' fill-rule="' + op.rule + '"' : '') + '/>';
         } else if (op.t === 'stroke') {
-          if (stroke === 'transparent') continue;
-          g += '<path d="' + op.d + '" fill="none" stroke="' + stroke + '" stroke-width="' + op.width +
+          const sc = op.color != null ? themeColor(op.color, theme) : stroke;
+          if (sc === 'transparent') continue;
+          g += '<path d="' + op.d + '" fill="none" stroke="' + sc + '" stroke-width="' + op.width +
             '" stroke-linecap="round" stroke-linejoin="round"' + (op.dash ? ' stroke-dasharray="' + op.dash.join(' ') + '"' : '') + '/>';
         } else if (op.t === 'hachure') {
           const id = 'pc' + clipN++;
-          g += '<clipPath id="' + id + '"><path d="' + op.clip + '"/></clipPath>' +
+          g += '<clipPath id="' + id + '"><path d="' + op.clip + '"' + (op.rule ? ' clip-rule="' + op.rule + '"' : '') + '/></clipPath>' +
             '<path d="' + op.d + '" clip-path="url(#' + id + ')" fill="none" stroke="' + fill + '" stroke-width="' + op.width + '" stroke-linecap="round"/>';
         } else if (op.t === 'text') {
           if (el.fontFamily === 'hand' || !FONTS[el.fontFamily]) usesHand = true;
@@ -726,7 +992,11 @@
               '" font-size="' + fs + '" fill="' + stroke + '" text-anchor="' + anchor + '" xml:space="preserve">' + esc(ln) + '</text>';
           });
         } else if (op.t === 'image') {
-          const src = files[el.fileId];
+          let src = files[el.fileId];
+          if (src && el.themed && theme === 'dark') {
+            const e2 = getImg(el.fileId, files);
+            if (e2 && e2.ok) { try { src = darkVariant(e2.img, el.fileId).toDataURL('image/png'); } catch (_) { /* original */ } }
+          }
           const flip = el.flipX || el.flipY
             ? ' transform="matrix(' + (el.flipX ? -1 : 1) + ' 0 0 ' + (el.flipY ? -1 : 1) + ' ' + (el.flipX ? n2(el.w) : 0) + ' ' + (el.flipY ? n2(el.h) : 0) + ')"'
             : '';
@@ -762,7 +1032,8 @@
   global.PissarraRender = {
     LH, FONTS, THEMES,
     themeColor, canvasBg, isDarkColor, measureText, clearMetrics, baselineOffset,
-    NOTE_FILL, notePad, wrapText, noteLines, noteMinHeight,
+    NOTE_FILL, notePad, wrapText, noteLines, noteMinHeight, freedrawLoop, insideFreedraw, insidePath, pathRings, exportFrame,
+    polygonPoints, insidePolygonEl, clampSides, shapeSides,
     getOps, getBounds, rawBounds, elCenter, sceneBounds, linearSamples, freedrawWidth,
     drawElement, drawBackgroundImage, preloadImages, renderToCanvas, toSVG,
   };

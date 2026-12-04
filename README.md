@@ -2,7 +2,9 @@
 
 Una pissarra blanca virtual inspirada en [Excalidraw](https://excalidraw.com), per fer esbossos, diagrames i esquemes amb aspecte de dibuix fet a mà.
 
-Està feta amb **HTML, CSS i JavaScript purs**: sense frameworks ni llibreries i sense cap pas de compilació (l'única cosa externa, opcional, és una lletra de Google Fonts). Només cal obrir `index.html` al navegador.
+**Versió actual: 1.29.0** · [Registre de canvis](CHANGELOG.md)
+
+Està feta amb **HTML, CSS i JavaScript purs**: sense frameworks i sense cap pas de compilació. L'única llibreria és [polygon-clipping](https://github.com/mfogel/polygon-clipping) (llicència MIT), inclosa dins del projecte, per fusionar formes; l'única cosa externa, opcional, és una lletra de Google Fonts. Només cal obrir `index.html` al navegador.
 
 ---
 
@@ -10,8 +12,10 @@ Està feta amb **HTML, CSS i JavaScript purs**: sense frameworks ni llibreries i
 
 **Dibuix**
 - Rectangles (cantonades rectes o arrodonides), rombes i el·lipses.
+- **Colors per costat** a les figures geomètriques (polígons, rombes i rectangles de cantonades rectes): amb una sola figura seleccionada, la secció **«Costats»** del panell en mostra un dibuix petit. Toca un costat o diversos (o «Tots») i el color que triïs a «Traç» (paleta o selector) s'aplica **només a aquests costats**; el quadre ratllat de «Traç» els **treu la línia**. Els costats triats es remarquen al llenç. Amb «Cap» tornes a canviar el traç de tota la figura, i «Restableix» posa tots els costats del color de la figura. Els colors es mantenen en girar, redimensionar, invertir (cada costat va al seu mirall) i en canviar el nombre de cares; surten a les exportacions PNG i SVG.
+- **Polígons regulars** (`K`): en triar l'eina, el panell mostra «Cares del polígon», amb botons per a 3, 4, 5, 6 i 8 cares i un camp per escriure'n de 3 a 24. **Per defecte, 5 cares (un pentàgon)**; l'últim nombre triat es recorda per als següents. La primera vegada que tries l'eina, un avís recorda on es canvia. Arrossegant es dibuixa ajustat a la caixa i amb `Maj`, amb proporcions iguals. Amb un polígon seleccionat, canviar les cares el redibuixa (es desfà amb `Ctrl+Z`). Tenen fons, emplenat, gruix, traç «a mà», ombra, s'hi poden enganxar fletxes (que n'agafen el contorn real), es poden fusionar i pintar amb el pot.
 - Fletxes i línies; es poden corbar afegint punts intermedis.
-- Llapis a mà alçada.
+- Llapis a mà alçada. Si el traç **es tanca** (l'inici toca el final, un extrem torna a tocar el traç o el traç es creua), la zona tancada pot tenir **fons**, com les formes: color del panell «Fons» i emplenat sòlid, ratllat o creuat. Si hi ha diverses zones tancades, s'omple la més gran; les cues que sobresurten no s'omplen. Es veu mentre dibuixes, i un traç obert amb color de fons no en mostra fins que es tanca. Amb fons, també es pot seleccionar clicant-ne l'interior.
 - Text de diverses línies, amb tres tipus de lletra (a mà, normal i de codi), quatre mides i alineació.
 - **Pòsits** (notes adhesives, `N`): un clic crea un pòsit de 200 × 200 i ja s'hi pot escriure; arrossegant, se'n tria la mida. El text salta de línia sol per ajustar-se a l'amplada i, si no hi cap, el pòsit s'allarga cap avall (no s'encongeix sol: es pot fer més petit amb les nanses fins on hi càpiga el text). Per tornar-lo a editar: doble clic, `Retorn` o «Edita el text» del menú contextual. El color del pòsit és el **Fons** del panell (groc per defecte; no pot ser transparent) i el text fa servir el color del **Traç**, el tipus de lletra, la mida i l'alineació del text. Es poden moure, girar, agrupar, enganxar-hi fletxes, pintar amb el pot i exportar com qualsevol altre element. Un pòsit buit no s'esborra.
 - Imatges: des del botó, arrossegant un fitxer o enganxant-les del porta-retalls.
@@ -21,7 +25,7 @@ Està feta amb **HTML, CSS i JavaScript purs**: sense frameworks ni llibreries i
   - L'enllaç es desa amb el dibuix (fitxer, navegador i enllaç per compartir), es copia i es duplica amb l'element i es manté a l'exportació **SVG** (l'element és clicable). Al PNG no hi surt.
   - Cada enllaç és d'un sol element: per posar-ne un a un element d'un grup, fes doble clic al grup i tria'l.
 - Goma d'esborrar.
-- **Pot de pintura** (`B`): pinta els elements sobre els quals fas clic (o arrossegues) amb el color triat al panell. A «Pinta» tries si pinta el **fons** (rectangles, rombes i el·lipses, amb l'estil d'emplenat triat; n'hi ha prou de fer clic a l'interior, encara que la forma no tingui fons) o el **traç** (també línies, fletxes, llapis i text). Cada arrossegada és un sol pas de l'historial. Amb `Alt`+clic agafa el color de sota i el fa servir per pintar.
+- **Pot de pintura** (`B`): pinta els elements sobre els quals fas clic (o arrossegues) amb el color triat al panell. A «Pinta» tries si pinta el **fons** (rectangles, rombes, el·lipses, pòsits i traços de llapis tancats, amb l'estil d'emplenat triat; n'hi ha prou de fer clic a l'interior, encara que la forma no tingui fons) o el **traç** (també línies, fletxes, llapis i text). Cada arrossegada és un sol pas de l'historial. Amb `Alt`+clic agafa el color de sota i el fa servir per pintar.
 - **Comptagotes** (`I`): agafa el color d'un element (el fons, si fas clic a l'interior d'una forma amb fons; si no, el traç), d'un punt d'una imatge o, si no hi ha res, el fons de la pissarra. El color passa a ser el color de fons o de traç actual (el que faran servir el pot i les eines de dibuix) i es torna a l'eina anterior. El color agafat és el desat, no el que es veu en tema fosc, de manera que és coherent en tots dos temes.
 - Amb el pot i el comptagotes, l'element que es pintarà o del qual s'agafarà el color es ressalta en passar-hi per sobre.
 - Traç "a mà" generat pel propi programa, amb tres nivells: net, natural i desmanegat. Cada element té una llavor aleatòria, de manera que el dibuix no tremola quan es mou.
@@ -47,7 +51,33 @@ Està feta amb **HTML, CSS i JavaScript purs**: sense frameworks ni llibreries i
 - **Girar** qualsevol element o selecció amb la nansa rodona (amb Maj, en passos de 15°; s'enganxa suaument als angles rectes) o en passos de 90° amb els botons.
 - **Invertir** horitzontalment o verticalment, respecte al centre de la selecció. Les línies, fletxes, traços de llapis i imatges es reflecteixen; el text es manté llegible.
 - Desfer i refer, copiar, retallar, enganxar i duplicar (també Alt + arrossegar).
+- **Mida a mà** (secció «Mida» del panell, amb alguna cosa seleccionada): escriu l'**amplada** i l'**alçada** en píxels (al 100 % de zoom) i prem `Retorn` (o surt del camp; `Esc` ho desfà). El botó de la cadena, entre tots dos camps, **manté les proporcions** (i es recorda).
+  - Un sol element: es canvia la seva mida pròpia, també si està girat; la cantonada de dalt a l'esquerra no es mou. Al text, canvia la mida de la lletra i sempre manté les proporcions. Als pòsits, l'alçada no pot ser més petita que el text.
+  - Línies, fletxes i llapis: s'escalen els punts. Una línia del tot horitzontal no té alçada (el camp queda desactivat), i al revés.
+  - Diversos elements o un grup: s'escala el conjunt a partir del requadre de la selecció.
+  - Es desfà amb `Ctrl+Z`.
 - Ordre de capes i alineació de diversos elements.
+- **Barra d'accions de la selecció**: amb **més d'un element** seleccionat (també un grup), les seccions **Capes, Gira i inverteix, Alinea, Distribueix i ajunta, Fusiona i Accions** surten en una barra horitzontal **sota la barra d'eines** (o **a sobre**, si la barra d'eines és a baix) i deixen de sortir al panell, on queden només les opcions d'estil. Cada grup de botons té el seu nom a sobre. Només apareixen els grups que es poden fer servir amb la selecció (per exemple, «Fusiona» només amb dues formes o més). Si no hi cap, es desplaça de costat (al mòbil, lliscant el dit); no tapa el panell d'estil ni el minimapa. Amb un sol element, tot continua al panell. En mode zen i en mode presentació no surt.
+- **Distribuir i ajuntar** (secció «Distribueix i ajunta» del panell o del menú contextual; cada grup compta com un sol element):
+  - **Distribueix en horitzontal / vertical** (`Alt+Maj+H` / `Alt+Maj+V`, amb 3 elements o més): el primer i l'últim no es mouen i els del mig es col·loquen perquè hi hagi **el mateix espai** entre tots. Si no hi caben, es superposen tots igual.
+  - **Ajunta en horitzontal / vertical** (amb 2 elements o més): a partir del primer (el de més a l'esquerra o el de més amunt), cada element es col·loca **tocant l'anterior pel costat**, sense espai. L'altra coordenada no canvia (combina-ho amb «Alinea» per posar-los en filera).
+  - **Ajunta per la forma en horitzontal / vertical** (amb 2 elements o més): com «Ajunta», però tenint en compte el **contorn real** de cada element en lloc del seu requadre: cada element s'acosta fins que la seva silueta toca la d'algun dels anteriors, de manera que les formes **encaixen** (hexàgons en bresca, triangles alternats, cercles més junts…). Les formes, els polígons, les formes fusionades i el llapis tancat fan servir el seu contorn; les línies, les fletxes i el llapis obert, el traç; el text, les imatges i els pòsits, el seu rectangle. Si un element no toca cap dels anteriors en aquesta direcció, s'ajunta pel requadre.
+  - Les fletxes unides a aquests elements els segueixen. Es desfà amb `Ctrl+Z`.
+- **Fusionar formes** (secció «Fusiona» del panell o del menú contextual, amb dues formes o més seleccionades), com a Figma o Illustrator: el resultat és una sola forma nova, amb un únic contorn «a mà», fons i estil propis, que es pot moure, girar, redimensionar, invertir, pintar i tornar a fusionar.
+  - **Unió** (`Ctrl+Alt+U`): suma les siluetes.
+  - **Resta** (`Ctrl+Alt+S`): a la forma de més avall li treu les que té a sobre.
+  - **Intersecció** (`Ctrl+Alt+I`): només la part que tenen en comú totes.
+  - **Exclusió** (`Ctrl+Alt+X`): tot menys la part comuna (pot quedar amb forats).
+  - Es poden fusionar rectangles (també arrodonits), el·lipses, rombes, formes ja fusionades i traços de llapis tancats, girats o no. Les línies, les fletxes, el text, els pòsits i les imatges no; si n'hi ha a la selecció, es deixen com estaven i un avís ho indica.
+  - El resultat agafa l'estil de la forma de més avall i ocupa el seu lloc a les capes; les fletxes que estaven unides a les formes originals passen a apuntar a la nova. Es desfà amb `Ctrl+Z`.
+- **Convertir en imatge** (botó de la secció «Accions» o menú contextual): la selecció (amb el contingut, si hi ha marcs) es converteix en una sola imatge PNG a la mateixa posició, que ja no es pot editar per parts. Es pinta amb els colors del tema clar i, en tema fosc, s'adapta igual que la resta d'elements; les ombres hi queden incloses. Es desfà amb `Ctrl+Z`.
+- **Llibreria d'elements personalitzats** (botó del llibre, a dalt a la dreta, o `Maj+L`): es desa al navegador a part del dibuix, així que serveix per a **qualsevol pissarra**.
+  - **Afegir**: selecciona un o més elements i prem «Afegeix la selecció» (al panell de la llibreria, a «Accions» o al menú contextual). Demana un **nom**; si no n'hi poses cap, en rep un **d'aleatori** (com «Lluna daurada» o «Far valent»). Si el nom ja existeix, s'hi afegeix un número.
+  - **Inserir**: clica la miniatura (va al centre de la pantalla) o **arrossega-la** on vulguis. Al mòbil, el panell es tanca després d'inserir.
+  - **Cercar** pel nom, i amb el botó «⋯» de cada element: inserir, **reanomenar**, **exportar** aquell element (fitxer `nom.pissarralib`) o treure'l.
+  - **Exportar tota la llibreria**: el botó amb la fletxa amunt **pregunta el nom del fitxer** (per defecte `llibreria-pissarra.pissarralib`).
+  - **Importar**: el botó amb la fletxa avall, arrossegar el fitxer a la pissarra o «Obre…». Accepta fitxers `.pissarralib` (d'un element o de tota una llibreria) i llibreries de l'Excalidraw (`.excalidrawlib`, importació bàsica). Els elements que ja hi eren no es dupliquen.
+  - Les miniatures segueixen el tema clar o fosc. Si la llibreria té moltes imatges i no cap al navegador, avisa perquè l'exportis.
 - **Agrupar i desagrupar** elements, també amb grups dins d'altres grups. Un clic selecciona tot el grup, que es mou, gira, inverteix, duplica i esborra com una sola peça. Amb doble clic s'entra dins del grup per treballar amb un element concret (o un subgrup); `Esc` o un clic fora en surten.
 - Quadrícula amb ajust automàtic.
 - **Color de fons de la pissarra** des del menú («Fons de la pissarra»): el del tema (per defecte), gris, paper, groc, blau, verd o un color personalitzat. Com els altres colors, s'adapta al tema: en tema fosc es converteix en un gris fosc amb un toc del mateix to. Es desa amb el dibuix (al navegador i als fitxers), s'aplica a l'exportació quan s'hi inclou el fons i s'importa dels fitxers `.excalidraw`.
@@ -65,12 +95,17 @@ Està feta amb **HTML, CSS i JavaScript purs**: sense frameworks ni llibreries i
 
 **Fitxers**
 - **Desament automàtic** al navegador (`localStorage`).
+- **Nova pissarra** (al menú): comença una pissarra buida, sense elements, color ni imatge de fons, sense nom de fitxer i amb la vista al 100 %. Si l'actual té elements (o una imatge de fons), primer avisa de quants n'hi ha i ofereix:
+  - **Desa-la primer…**: obre «Desa a…» i, quan has desat el fitxer, comença la nova. Si tanques la finestra sense desar, et quedes a la pissarra actual.
+  - **Comença sense desar**: la descarta i comença la nova. No es pot desfer, perquè la nova substitueix l'actual en aquest navegador.
+  - **Cancel·la**.
 - **Desa a…** (`Ctrl+S`): desar el dibuix en un fitxer JSON propi o crear un **enllaç per compartir**.
   - Abans de desar el fitxer pots **triar-ne el nom** (l'extensió `.json` s'hi afegeix sola). Proposa el nom amb què es va desar o obrir el dibuix (o `pissarra-data-hora` si és nou), seleccionat perquè n'escriguis un altre directament; `Retorn` desa. Els caràcters que no es poden fer servir en noms de fitxer (`\ / : * ? " < > |`) es canvien per un guionet i el diàleg avisa de com quedarà. El nom es recorda (també en recarregar la pàgina), es mostra al títol de la pestanya i s'esborra en netejar el llenç o en obrir un enllaç compartit. On va a parar el fitxer ho decideix el navegador: normalment, la carpeta de baixades.
 - Obrir dibuixos desats (`Ctrl+O` o arrossegant el fitxer a la pissarra).
 - **Importació bàsica de fitxers `.excalidraw`** (vegeu les limitacions).
 - Exportació a **PNG** (escala 1×, 2× o 3×) i **SVG**, amb o sense fons, amb o sense la imatge de fons (si n'hi ha), en tema clar o fosc, i de tot el dibuix o només de la selecció.
 - **Exportar un element o un grup com a imatge**: amb un o més elements (o un grup) seleccionats, el botó «Exporta com a imatge» de la secció «Accions» del panell (o `Ctrl+Maj+E`) obre el diàleg d'exportació amb «Només la selecció» marcat; el diàleg indica què s'exporta («l'element», «el grup (3 elements)», «4 elements»). La imatge s'ajusta a la mida de la selecció, amb un petit marge. El fitxer es diu `pissarra-seleccio-…` o, si és un sol text, porta el text al nom (per exemple `pissarra-hola-mon-….png`).
+- **Copiar i enganxar entre pissarres** (`Ctrl+C` / `Ctrl+V`, també d'un navegador o ordinador a un altre): el que copies porta el zoom que tenia la pissarra d'origen i, en enganxar-ho en una altra pissarra, s'escala perquè es vegi **de la mateixa mida a la pantalla**, tenint en compte el zoom de la de destinació (per exemple, copiat al 200 % i enganxat al 50 %, es fa 4 vegades més gran). Si no hi cap, es redueix fins que hi cap. Els textos i els pòsits canvien la mida de la lletra en proporció; el gruix del traç es manté. Dins de la mateixa pissarra, enganxar conserva la mida real (com duplicar).
 - **Copiar la selecció com a PNG** directament al porta-retalls, sense obrir el diàleg: `Alt+Maj+C` (sense selecció, copia tot el dibuix). Fa servir el tema actual, escala 2× i les opcions de fons de l'última exportació. Alguns navegadors (o pàgines sense HTTPS) no deixen copiar imatges; llavors cal fer servir el diàleg i descarregar el PNG.
 - Còpia de la imatge al porta-retalls (si el navegador ho permet).
 
@@ -88,7 +123,7 @@ Està feta amb **HTML, CSS i JavaScript purs**: sense frameworks ni llibreries i
 - **Minimapa** (`M`, o «Minimapa» al menú): a la cantonada inferior dreta mostra tot el dibuix en petit i, amb un requadre, la part que es veu a la pantalla (la resta queda una mica enfosquida). Un clic hi porta la vista; arrossegant el requadre et mous sense salts; amb la roda fas zoom i amb doble clic es mostra tot el dibuix. Els elements s'hi dibuixen simplificats (formes, línies i franges de text) perquè es reconeguin encara que siguin molt petits. Només apareix quan hi ha alguna cosa dibuixada. Per defecte és visible a l'ordinador i la tauleta i amagat al mòbil (allà, si l'actives, surt a sobre del botó «Estil»); la preferència es desa al navegador.
 - **Posició de la barra d'eines**: al menú, «Barra d'eines» → **A dalt** o **A baix**. Per defecte és a dalt a l'ordinador i la tauleta, i a baix al mòbil; quan en tries una, s'aplica a totes les mides de pantalla i queda desada al navegador. A l'ordinador, a baix es col·loca al centre, al costat del zoom; si la finestra és estreta, el zoom i el desfés pugen a sobre de la barra perquè no se superposin.
 - **Menú contextual** amb el **botó dret** del ratolí (o un **toc llarg** a la pantalla tàctil, o `Maj+F10` / tecla de menú amb el teclat):
-  - **Sobre un element o un grup** (el selecciona si no ho estava; si hi ha una selecció de diversos elements i es fa clic dret dins el seu requadre, actua sobre tota la selecció): retalla, copia, enganxa, copia com a PNG, exporta a PNG o a SVG, agrupa o desagrupa (segons el cas), capes (envia al fons, enrere, endavant, porta al davant), alinea (amb dues unitats o més), inverteix horitzontalment o verticalment, ajusta la vista a la selecció, duplica i elimina.
+  - **Sobre un element o un grup** (el selecciona si no ho estava; si hi ha una selecció de diversos elements i es fa clic dret dins el seu requadre, actua sobre tota la selecció): retalla, copia, enganxa, copia com a PNG, exporta a PNG o a SVG, agrupa o desagrupa (segons el cas), capes (envia al fons, enrere, endavant, porta al davant), alinea, distribueix i ajunta (amb dues unitats o més; distribuir, amb tres), inverteix horitzontalment o verticalment, ajusta la vista a la selecció, duplica i elimina.
   - **En un lloc buit**: enganxa (al punt on s'ha obert el menú), selecciona-ho tot, ajusta a la pantalla, desfés, refés, copia el dibuix com a PNG, exporta la imatge i quadrícula.
   - L'exportació des del menú descarrega el fitxer directament, amb el tema actual, l'escala i les opcions de fons de l'última exportació. Es pot recórrer amb les fletxes i es tanca amb `Esc`.
 - Interfície en català, amb finestra d'ajuda i dreceres de teclat.
@@ -148,6 +183,7 @@ A **Desa a… → Enllaç per compartir → Crea l'enllaç** s'obté un enllaç 
 | Mà (desplaçar) | `H` |
 | Rectangle | `R` o `2` |
 | Rombe | `D` o `3` |
+| Polígon | `K` |
 | El·lipse | `O` o `4` |
 | Fletxa | `A` o `5` |
 | Línia | `L` o `6` |
@@ -184,8 +220,10 @@ A **Desa a… → Enllaç per compartir → Crea l'enllaç** s'obté un enllaç 
 | Menú contextual | Clic dret · `Maj+F10` · tecla de menú |
 | Afegir o editar un enllaç | `Ctrl+K` |
 | Mostrar o amagar el minimapa | `M` |
+| Obrir o tancar la llibreria | `Maj+L` |
 | Marc (diapositiva) | `F` |
 | Mode zen | `Alt+Z` |
+| Distribuir en horitzontal / vertical | `Alt+Maj+H` / `Alt+Maj+V` |
 | Presentació | `Alt+Maj+P` (dins: `→` / `←`, `Esc` per sortir) |
 | Ajuda | `?` |
 
@@ -214,11 +252,19 @@ Les fletxes i les línies es poden **enganxar** a rectangles, rombes, el·lipses
 
 ---
 
+## Versions
+
+- El número de versió (`major.menor.correcció`, [versionat semàntic](https://semver.org/lang/ca/)) es veu a l'**Ajuda** (`?`), al costat del títol, i al final del **menú**, amb un enllaç a les **novetats**. A l'Ajuda, «Novetats i versions anteriors» mostra el registre de canvis complet.
+- La versió i el registre de canvis són a `js/version.js`; el mateix contingut és a [`CHANGELOG.md`](CHANGELOG.md).
+- Els fitxers desats, els enllaços per compartir i el que es copia al porta-retalls porten la versió amb què s'han fet (camp `app`). Si obres o enganxes alguna cosa feta amb una versió **més nova**, la pissarra t'avisa que l'actualitzis i et diu quants elements no ha pogut carregar (els tipus que encara no coneix es descarten). El que ve de versions més antigues s'obre sense avís.
+- Quan la pissarra s'actualitza, la primera vegada que l'obres apareix un avís amb la versió nova.
+
 ## Estructura del projecte
 
 ```
 pissarra/
 ├── index.html        Estructura de la pàgina, icones (SVG en línia) i diàlegs
+├── CHANGELOG.md      Registre de canvis de cada versió
 ├── favicon.ico       Icona per als navegadors antics (16, 32 i 48 px)
 ├── manifest.webmanifest  Nom, colors i icones per afegir-la a la pantalla d'inici
 ├── icon/
@@ -231,6 +277,10 @@ pissarra/
 ├── css/
 │   └── styles.css    Estils, temes clar i fosc, disseny adaptable
 ├── js/
+│   ├── lib/
+│   │   ├── polygon-clipping.min.js      Operacions entre polígons (unió, resta…), v0.15.7
+│   │   └── polygon-clipping.LICENSE.md  La seva llicència (MIT)
+│   ├── version.js    Número de versió i registre de canvis (per a l'Ajuda)
 │   ├── sketch.js     Generador de traços "a mà" (retorna camins SVG)
 │   ├── renderer.js   Pintat al canvas, colors segons el tema, exportació PNG/SVG
 │   └── app.js        Eines, selecció, historial, teclat, fitxers i interfície
@@ -268,7 +318,7 @@ Els dibuixos es desen en JSON:
 }
 ```
 
-Tipus d'element: `rectangle`, `ellipse`, `diamond`, `line`, `arrow`, `freedraw`, `text`, `note` (pòsit), `image` i `frame` (marc, amb `name`; l'ordre de les diapositives és l'ordre dels marcs a la llista). Qualsevol element pot tenir `"shadow": 1` (ombra suau) o `2` (marcada) i `"link": "https://…"` (enllaç); si no en té, no porta el camp.
+Tipus d'element: `rectangle`, `ellipse`, `diamond`, `polygon` (amb `sides`, de 3 a 24), amb `sideStrokes` opcional als polígons, rombes i rectangles (un color, `transparent` o `null` per costat), `line`, `arrow`, `freedraw`, `text`, `note` (pòsit), `image` (amb `themed: true` si ve de «Converteix en imatge»), `path` (forma fusionada: `polys` és una llista de polígons amb forats, en coordenades 0–1 de la caixa de l'element) i `frame` (marc, amb `name`; l'ordre de les diapositives és l'ordre dels marcs a la llista). Qualsevol element pot tenir `"shadow": 1` (ombra suau) o `2` (marcada) i `"link": "https://…"` (enllaç); si no en té, no porta el camp.
 
 ---
 

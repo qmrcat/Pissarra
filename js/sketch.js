@@ -195,14 +195,14 @@
   }
 
   /** Línies paral·leles de ratllat que cobreixen la caixa 0,0–w,h (es retallen amb la forma). */
-  function hachure(w, h, angleDeg, gap, roughness, rnd) {
+  function hachure(w, h, angleDeg, gap, roughness, rnd, ox, oy) {
     const a = (angleDeg * Math.PI) / 180;
     const dx = Math.cos(a);
     const dy = Math.sin(a);
     const nx = -dy;
     const ny = dx;
-    const cx = w / 2;
-    const cy = h / 2;
+    const cx = (ox || 0) + w / 2;
+    const cy = (oy || 0) + h / 2;
     const R = Math.hypot(w, h) / 2 + 2;
     if ((2 * R) / gap > 500) gap = (2 * R) / 500;
     let d = '';

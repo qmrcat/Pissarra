@@ -1,0 +1,200 @@
+/* Versió de Pissarra i registre de canvis (es genera juntament amb CHANGELOG.md). */
+window.PissarraVersion = {
+  "version": "1.29.0",
+  "changes": [
+    {
+      "v": "1.29.0",
+      "items": [
+        "Llibreria d'elements personalitzats (Maj+L): afegir-hi la selecció amb un nom (o un d'aleatori), inserir amb un clic o arrossegant, cercar, reanomenar, exportar un element o tota la llibreria (demanant el nom del fitxer) i importar fitxers .pissarralib i .excalidrawlib.",
+        "Clicar el llenç treu el focus dels camps de text del panell, perquè les dreceres de teclat tornin a funcionar."
+      ]
+    },
+    {
+      "v": "1.28.0",
+      "items": [
+        "Barra d'accions de la selecció: amb més d'un element seleccionat, capes, gira i inverteix, alinea, distribueix i ajunta, fusiona i accions surten en una barra sota la barra d'eines (o a sobre, si és a baix)."
+      ]
+    },
+    {
+      "v": "1.27.0",
+      "items": [
+        "Secció «Mida» al panell: amplada i alçada dels elements escrites a mà, amb opció per mantenir les proporcions."
+      ]
+    },
+    {
+      "v": "1.26.0",
+      "items": [
+        "«Nova pissarra» al menú: si la pissarra actual té elements, avisa i deixa desar-la abans de començar-ne una de nova."
+      ]
+    },
+    {
+      "v": "1.25.0",
+      "items": [
+        "Colors per costat a les figures geomètriques (polígons, rombes i rectangles de cantonades rectes): cada costat pot tenir el seu color o no tenir línia, des de la secció «Costats» del panell."
+      ]
+    },
+    {
+      "v": "1.24.0",
+      "items": [
+        "Ajuntar per la forma (horitzontal i vertical): cada element s'acosta fins que el seu contorn real toca el dels altres, de manera que les formes encaixen (per exemple, hexàgons en bresca)."
+      ]
+    },
+    {
+      "v": "1.23.0",
+      "items": [
+        "Distribuir els elements seleccionats en horitzontal o en vertical, amb el mateix espai entre ells (Alt+Maj+H / Alt+Maj+V).",
+        "Ajuntar els elements seleccionats en horitzontal o en vertical: un al costat de l'altre, tocant-se."
+      ]
+    },
+    {
+      "v": "1.22.0",
+      "items": [
+        "Control de versions: número de versió a l'Ajuda i al menú, llista de novetats i aquest registre de canvis.",
+        "Els fitxers, els enllaços per compartir i el que es copia porten la versió; si obres o enganxes alguna cosa feta amb una versió més nova, t'avisa.",
+        "Quan la pissarra s'actualitza, un avís t'ho diu en obrir-la."
+      ]
+    },
+    {
+      "v": "1.21.1",
+      "items": [
+        "En enganxar en una altra pissarra (també d'un altre navegador), el contingut s'escala segons el zoom d'origen i el de destinació, i es veu de la mateixa mida a la pantalla."
+      ]
+    },
+    {
+      "v": "1.21.0",
+      "items": [
+        "Eina Polígon (K): polígons regulars de 3 a 24 cares, per defecte un pentàgon."
+      ]
+    },
+    {
+      "v": "1.20.0",
+      "items": [
+        "Fusionar formes: unió, resta, intersecció i exclusió.",
+        "Convertir la selecció en una imatge."
+      ]
+    },
+    {
+      "v": "1.19.0",
+      "items": [
+        "El llapis pot tenir fons quan el traç es tanca o es creua."
+      ]
+    },
+    {
+      "v": "1.18.0",
+      "items": [
+        "Marcs (F) com a diapositives, mode presentació amb punter làser i mode zen (Alt+Z)."
+      ]
+    },
+    {
+      "v": "1.17.0",
+      "items": [
+        "Minimapa (M)."
+      ]
+    },
+    {
+      "v": "1.16.0",
+      "items": [
+        "Enllaços als elements (Ctrl+K).",
+        "Barra d'eines a dalt o a baix."
+      ]
+    },
+    {
+      "v": "1.15.0",
+      "items": [
+        "Triar el nom del fitxer en desar.",
+        "Favicon i icones de l'aplicació."
+      ]
+    },
+    {
+      "v": "1.14.0",
+      "items": [
+        "Pòsits (N).",
+        "Ombres per als elements."
+      ]
+    },
+    {
+      "v": "1.13.0",
+      "items": [
+        "Menú contextual amb el botó dret o un toc llarg."
+      ]
+    },
+    {
+      "v": "1.12.0",
+      "items": [
+        "Exportar un element o un grup com a imatge i copiar-lo com a PNG (Alt+Maj+C)."
+      ]
+    },
+    {
+      "v": "1.11.0",
+      "items": [
+        "Opció per incloure o no la imatge de fons en exportar."
+      ]
+    },
+    {
+      "v": "1.10.0",
+      "items": [
+        "Fletxes i línies unides als elements, que els segueixen quan es mouen."
+      ]
+    },
+    {
+      "v": "1.9.0",
+      "items": [
+        "Imatge de fons del llenç."
+      ]
+    },
+    {
+      "v": "1.8.0",
+      "items": [
+        "Pot de pintura (B) i comptagotes (I)."
+      ]
+    },
+    {
+      "v": "1.7.0",
+      "items": [
+        "Selector de colors propi."
+      ]
+    },
+    {
+      "v": "1.6.0",
+      "items": [
+        "Enllaç per compartir el dibuix; el menú passa a dir-se «Desa a…»."
+      ]
+    },
+    {
+      "v": "1.5.0",
+      "items": [
+        "Color de fons de la pissarra."
+      ]
+    },
+    {
+      "v": "1.4.0",
+      "items": [
+        "Pas configurable de les fletxes del teclat."
+      ]
+    },
+    {
+      "v": "1.3.0",
+      "items": [
+        "Traç transparent per a les formes."
+      ]
+    },
+    {
+      "v": "1.2.0",
+      "items": [
+        "Agrupar i desagrupar."
+      ]
+    },
+    {
+      "v": "1.1.0",
+      "items": [
+        "Girar i invertir els elements."
+      ]
+    },
+    {
+      "v": "1.0.0",
+      "items": [
+        "Primera versió: pissarra a mà alçada amb formes, línies, fletxes, llapis, text i imatges; temes fosc i clar; ordinador, tauleta i mòbil."
+      ]
+    }
+  ]
+};

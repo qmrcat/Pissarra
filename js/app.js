@@ -16,6 +16,25 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+  /* --- Versió de l'aplicació (js/version.js) --- */
+  const VERSION = (window.PissarraVersion && window.PissarraVersion.version) || '0.0.0';
+  /** Compara dues versions «a.b.c»: negatiu si a < b, 0 si són iguals, positiu si a > b. */
+  function cmpVersion(a, b) {
+    const pa = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0);
+    const pb = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+    return 0;
+  }
+  /**
+   * Avís si el que s'obre o s'enganxa ve d'una versió més nova: pot tenir coses que aquesta
+   * versió encara no coneix. Retorna el text de l'avís (o '' si no cal).
+   */
+  function newerVersionNote(v, dropped) {
+    if (!v || cmpVersion(v, VERSION) <= 0) return '';
+    return 'Es va fer amb la versió ' + v + ' de Pissarra i aquí tens la ' + VERSION + ': actualitza-la' +
+      (dropped ? ' (' + dropped + (dropped === 1 ? ' element no s\'ha pogut carregar)' : ' elements no s\'han pogut carregar)') : ', potser hi ha coses que no es veuen bé') + '.';
+  }
   const randSeed = () => Math.floor(Math.random() * 2147483647);
   const round2 = (v) => Math.round(v * 100) / 100;
   const TAU = Math.PI * 2;
@@ -35,23 +54,26 @@
   const MIN_ZOOM = 0.1;
   const MAX_ZOOM = 30;
   const LH = R.LH;
-  const TYPES = ['rectangle', 'ellipse', 'diamond', 'line', 'arrow', 'freedraw', 'text', 'note', 'image', 'frame'];
-  const SHAPES = new Set(['rectangle', 'ellipse', 'diamond']);
+  const TYPES = ['rectangle', 'ellipse', 'diamond', 'polygon', 'line', 'arrow', 'freedraw', 'text', 'note', 'image', 'frame', 'path'];
+  /** Formes tancades (amb contorn i fons); «path» és el resultat de fusionar-ne. */
+  const SHAPES = new Set(['rectangle', 'ellipse', 'diamond', 'polygon', 'path']);
   /** Elements amb fons (el pot de pintura i el comptagotes hi poden actuar). */
-  const FILLED = new Set(['rectangle', 'ellipse', 'diamond', 'note']);
+  const FILLED = new Set(['rectangle', 'ellipse', 'diamond', 'polygon', 'note', 'freedraw', 'path']);
   const LINEAR = new Set(['line', 'arrow']);
-  const CREATE_TOOLS = new Set(['rectangle', 'ellipse', 'diamond', 'line', 'arrow', 'freedraw', 'text', 'note', 'frame']);
+  const CREATE_TOOLS = new Set(['rectangle', 'ellipse', 'diamond', 'polygon', 'line', 'arrow', 'freedraw', 'text', 'note', 'frame']);
   const NOTE_SIZE = 200; // mida d'un pòsit nou creat amb un clic
   const NOTE_MIN = 40;
 
   /** A quins tipus d'element s'aplica cada propietat. */
   const PROP_TYPES = {
-    stroke: ['rectangle', 'ellipse', 'diamond', 'line', 'arrow', 'freedraw', 'text', 'note'],
-    fill: ['rectangle', 'ellipse', 'diamond', 'note'],
-    fillStyle: ['rectangle', 'ellipse', 'diamond'],
-    strokeWidth: ['rectangle', 'ellipse', 'diamond', 'line', 'arrow', 'freedraw'],
-    strokeStyle: ['rectangle', 'ellipse', 'diamond', 'line', 'arrow'],
-    roughness: ['rectangle', 'ellipse', 'diamond', 'line', 'arrow'],
+    sides: ['polygon'],
+    stroke: ['rectangle', 'ellipse', 'diamond', 'polygon', 'path', 'line', 'arrow', 'freedraw', 'text', 'note'],
+    fill: ['rectangle', 'ellipse', 'diamond', 'polygon', 'path', 'note', 'freedraw'],
+    fillStyle: ['rectangle', 'ellipse', 'diamond', 'polygon', 'path', 'freedraw'],
+    strokeWidth: ['rectangle', 'ellipse', 'diamond', 'polygon', 'path', 'line', 'arrow', 'freedraw'],
+    strokeStyle: ['rectangle', 'ellipse', 'diamond', 'polygon', 'path', 'line', 'arrow'],
+    roughness: ['rectangle', 'ellipse', 'diamond', 'polygon', 'path', 'line', 'arrow'],
+    sideStrokes: ['rectangle', 'diamond', 'polygon'],
     roundness: ['rectangle'],
     arrowheads: ['line', 'arrow'],
     fontSize: ['text', 'note'],
@@ -104,7 +126,9 @@
       strokeStyle: 'solid', roughness: 1, opacity: 100, roundness: 'round',
       arrowheads: 'end', fontSize: 20, fontFamily: 'hand', textAlign: 'left',
       lastStroke: '#1e1e1e',
+      lockRatio: false, // «Mida»: mantenir les proporcions en escriure l'amplada o l'alçada
       shadow: 0, // ombra dels elements nous: 0 cap, 1 suau, 2 marcada
+      sides: 5, // cares dels polígons nous (per defecte, un pentàgon)
       noteFill: '#ffec99', // color dels pòsits nous
       noteShadow: 1, // els pòsits tenen ombra per defecte
       bucketTarget: 'fill', // el pot de pintura pinta el fons ('fill') o el traç ('stroke')
@@ -141,6 +165,7 @@
       groupIds: currentGroupPath(),
     };
     if (type === 'text') Object.assign(el, { text: '', fontSize: st.fontSize, fontFamily: st.fontFamily, textAlign: st.textAlign });
+    if (type === 'polygon') el.sides = R.clampSides(st.sides);
     if (type === 'frame') {
       Object.assign(el, { name: 'Diapositiva ' + (S.elements.filter((e) => e.type === 'frame').length + 1), fill: 'transparent', stroke: '#868e96' });
       delete el.shadow;
@@ -176,6 +201,7 @@
     if (!el || typeof el !== 'object' || !TYPES.includes(el.type)) return false;
     if (!isFinite(el.x) || !isFinite(el.y)) return false;
     if ((LINEAR.has(el.type) || el.type === 'freedraw') && !(Array.isArray(el.points) && el.points.length)) return false;
+    if (el.type === 'path' && !(Array.isArray(el.polys) && el.polys.length)) return false;
     return true;
   }
 
@@ -217,6 +243,13 @@
       if (!el.fill || out.fill === 'transparent') out.fill = R.NOTE_FILL;
       out.fillStyle = 'solid';
     }
+    if (out.type === 'polygon') out.sides = R.clampSides(out.sides);
+    else delete out.sides;
+    if (out.sideStrokes != null) {
+      const sl = ['rectangle', 'diamond', 'polygon'].includes(out.type) && Array.isArray(out.sideStrokes)
+        ? fitSideList(out.sideStrokes, out.type === 'polygon' ? out.sides : 4) : null;
+      if (sl) out.sideStrokes = sl; else delete out.sideStrokes;
+    }
     if (out.type === 'frame') {
       out.name = String(out.name == null ? 'Marc' : out.name).slice(0, 80) || 'Marc';
       out.angle = 0;
@@ -233,8 +266,19 @@
     out.angle = normAngle(+out.angle || 0);
     out.groupIds = Array.isArray(out.groupIds) ? out.groupIds.filter((g) => typeof g === 'string' && g) : [];
     if ((LINEAR.has(out.type) || out.type === 'freedraw') && out.angle) bakeAngle(out);
-    if (out.type === 'image') { out.flipX = !!out.flipX; out.flipY = !!out.flipY; }
-    else { delete out.flipX; delete out.flipY; }
+    if (out.type === 'image') { out.flipX = !!out.flipX; out.flipY = !!out.flipY; out.themed = !!out.themed; if (!out.themed) delete out.themed; }
+    else { delete out.flipX; delete out.flipY; delete out.themed; }
+    if (out.type === 'path') {
+      // Polígons amb forats, en coordenades 0–1 de la caixa de l'element
+      const okPt = (p) => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]);
+      out.polys = out.polys
+        .filter(Array.isArray)
+        .map((poly) => poly.filter((r) => Array.isArray(r)).map((r) => r.filter(okPt).map((p) => [+p[0], +p[1]])).filter((r) => r.length >= 3))
+        .filter((poly) => poly.length);
+      if (!out.polys.length) out.polys = [[[[0, 0], [1, 0], [1, 1], [0, 1]]]];
+      out.w = Math.max(1, Math.abs(out.w || 1));
+      out.h = Math.max(1, Math.abs(out.h || 1));
+    } else delete out.polys;
     if (out.stroke === 'transparent' && !SHAPES.has(out.type)) out.stroke = '#1e1e1e';
     for (const k of ['startBinding', 'endBinding']) {
       const b = out[k];
@@ -322,7 +366,7 @@
    * recta que va del punt veí cap al focus talla la vora de l'element,
    * de manera que en moure, girar o redimensionar l'element, el segueix.
    * ========================================================= */
-  const BINDABLE = new Set(['rectangle', 'ellipse', 'diamond', 'text', 'note', 'image']);
+  const BINDABLE = new Set(['rectangle', 'ellipse', 'diamond', 'polygon', 'path', 'text', 'note', 'image']);
   const BIND_GAP = 5; // separació entre la punta i la vora
   let bindHintId = null;
   const noBind = (e) => !!(e && (e.ctrlKey || e.metaKey)); // Ctrl/Cmd: no enganxa
@@ -353,6 +397,7 @@
     if (lx < 0 || ly < 0 || lx > w || ly > h) return false;
     if (el.type === 'ellipse') return w > 0 && h > 0 && ((lx - w / 2) / (w / 2)) ** 2 + ((ly - h / 2) / (h / 2)) ** 2 <= 1;
     if (el.type === 'diamond') return w > 0 && h > 0 && Math.abs(lx - w / 2) / (w / 2) + Math.abs(ly - h / 2) / (h / 2) <= 1;
+    if (el.type === 'polygon') return R.insidePolygonEl(el, lx, ly);
     return true;
   }
   /** Primer punt on la semirecta A + t·D (t ≥ 0) talla la vora de l'element, en coordenades locals. */
@@ -371,9 +416,10 @@
     } else {
       const poly = el.type === 'diamond'
         ? [[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]]
+        : el.type === 'polygon' ? R.polygonPoints(el)
         : [[0, 0], [w, 0], [w, h], [0, h]];
-      for (let i = 0; i < 4; i++) {
-        const [px, py] = poly[i], [qx, qy] = poly[(i + 1) % 4];
+      for (let i = 0; i < poly.length; i++) {
+        const [px, py] = poly[i], [qx, qy] = poly[(i + 1) % poly.length];
         const ex = qx - px, ey = qy - py;
         const den = dx * ey - dy * ex;
         if (Math.abs(den) < 1e-12) continue;
@@ -508,7 +554,11 @@
     ctx.rotate(el.angle || 0);
     ctx.beginPath();
     if (el.type === 'ellipse') ctx.ellipse(0, 0, hw, hh, 0, 0, Math.PI * 2);
-    else if (el.type === 'diamond') {
+    else if (el.type === 'polygon') {
+      const sx = hw / (el.w / 2 || 1), sy = hh / (el.h / 2 || 1);
+      R.polygonPoints(el).forEach((p, i) => { const x = (p[0] - el.w / 2) * sx, y = (p[1] - el.h / 2) * sy; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+      ctx.closePath();
+    } else if (el.type === 'diamond') {
       ctx.moveTo(0, -hh - 3);
       ctx.lineTo(hw + 3, 0);
       ctx.lineTo(0, hh + 3);
@@ -780,7 +830,7 @@
     ctx.restore();
     if (pres) drawPresMask(); else drawFrameLabels();
     drawLinkBadges(th);
-    if (!pres) drawOverlay(th);
+    if (!pres) { drawOverlay(th); drawSideHighlights(th); }
     syncLinkBar();
     renderMinimap();
     drawLaser();
@@ -1085,6 +1135,16 @@
           : Math.hypot(Math.max(-lx, 0, lx - el.w), Math.max(-ly, 0, ly - el.h));
         return d <= t;
       }
+      case 'path': {
+        if (filled && R.insidePath(el, lx, ly)) return true;
+        for (const rg of R.pathRings(el)) if (distPolyline(lx, ly, rg.concat([rg[0]])) <= t) return true;
+        return false;
+      }
+      case 'polygon': {
+        if (filled && R.insidePolygonEl(el, lx, ly)) return true;
+        const pp = R.polygonPoints(el);
+        return distPolyline(lx, ly, pp.concat([pp[0]])) <= t;
+      }
       case 'diamond': {
         const hw = el.w / 2, hh = el.h / 2;
         if (filled && hw > 0 && hh > 0 && Math.abs(lx - hw) / hw + Math.abs(ly - hh) / hh <= 1) return true;
@@ -1103,7 +1163,9 @@
       case 'arrow':
         return distPolyline(lx, ly, R.linearSamples(el)) <= t;
       case 'freedraw':
-        return distPolyline(lx, ly, el.points) <= t + R.freedrawWidth(sw) / 2;
+        if (distPolyline(lx, ly, el.points) <= t + R.freedrawWidth(sw) / 2) return true;
+        // Amb fons, també es toca per dins de la zona tancada
+        return !!(el.fill && el.fill !== 'transparent' && R.insideFreedraw(el, lx, ly));
       case 'frame': {
         // Un marc només es toca per la vora (a dins es pot seleccionar el que conté)
         const inside = lx >= 0 && ly >= 0 && lx <= el.w && ly <= el.h;
@@ -1212,6 +1274,133 @@
     commit();
   }
 
+  /**
+   * Distribueix (mateix espai entre els elements, sense moure el primer ni l'últim) o
+   * ajunta (cada element tocant l'anterior, a partir del primer) en horitzontal o vertical.
+   * Cada grup compta com un sol element.
+   */
+  /**
+   * Contorn real d'un element o d'un grup (coordenades del món): vèrtexs i costats.
+   * Formes i llapis tancat: el seu contorn; línies, fletxes i llapis obert: el traç;
+   * la resta (text, imatges, pòsits…): el rectangle, girat si cal.
+   */
+  function unitOutline(unit) {
+    const verts = [], edges = [];
+    const addRing = (pts, closed) => {
+      for (let i = 0; i < pts.length; i++) {
+        verts.push(pts[i]);
+        if (i < pts.length - 1 || closed) edges.push([pts[i], pts[(i + 1) % pts.length]]);
+      }
+    };
+    for (const el of unit) {
+      if (mergeable(el)) {
+        for (const poly of elPolygon(el)) for (const ring of poly) addRing(ring, true);
+      } else if (LINEAR.has(el.type) || el.type === 'freedraw') {
+        const pts = el.type === 'freedraw' ? el.points : R.linearSamples(el);
+        addRing(pts.map((p) => [el.x + p[0], el.y + p[1]]), false);
+      } else {
+        const [cx, cy] = R.elCenter(el);
+        const a = el.angle || 0, cs = Math.cos(a), sn = Math.sin(a);
+        addRing([[el.x, el.y], [el.x + el.w, el.y], [el.x + el.w, el.y + el.h], [el.x, el.y + el.h]]
+          .map(([x, y]) => [cx + (x - cx) * cs - (y - cy) * sn, cy + (x - cx) * sn + (y - cy) * cs]), true);
+      }
+    }
+    return { verts, edges };
+  }
+  /**
+   * Quant es pot desplaçar B en el sentit negatiu de l'eix (cap a l'esquerra o amunt)
+   * fins que el seu contorn toqui el d'A. Infinity si no es troben mai.
+   */
+  function contactGap(A, B, horiz) {
+    const X = horiz ? 0 : 1, Y = horiz ? 1 : 0;
+    const EPS = 1e-6;
+    let best = Infinity;
+    // Raig des de cada vèrtex de «from» en el sentit «dir» contra els costats de «to»
+    const cast = (from, to, dir) => {
+      for (const v of from.verts) {
+        const py = v[Y], px = v[X];
+        for (const [a, b] of to.edges) {
+          const y1 = a[Y], y2 = b[Y];
+          if (py < Math.min(y1, y2) - EPS || py > Math.max(y1, y2) + EPS) continue;
+          let x;
+          if (Math.abs(y2 - y1) < EPS) x = dir < 0 ? Math.max(a[X], b[X]) : Math.min(a[X], b[X]);
+          else x = a[X] + ((py - y1) * (b[X] - a[X])) / (y2 - y1);
+          const d = dir < 0 ? px - x : x - px;
+          if (d > -0.01 && d < best) best = Math.max(0, d);
+        }
+      }
+    };
+    cast(B, A, -1); // B es mou cap enrere i topa amb A
+    cast(A, B, 1);  // vist des d'A: avança fins a B
+    return best;
+  }
+
+  function spreadSelected(mode, horiz) {
+    const units = selectionUnits();
+    if (mode === 'packshape') { packByShape(units, horiz); return; }
+    if (units.length < (mode === 'distribute' ? 3 : 2)) {
+      toast(mode === 'distribute' ? 'Per distribuir cal seleccionar 3 elements o més' : 'Per ajuntar cal seleccionar 2 elements o més');
+      return;
+    }
+    detachOutside(selectedEls());
+    const k = horiz ? 'x' : 'y', sz = horiz ? 'w' : 'h';
+    const items = units.map((u) => ({ u, b: R.sceneBounds(u) }))
+      .sort((a, b) => a.b[k] - b.b[k] || (a.b[k] + a.b[sz]) - (b.b[k] + b.b[sz]));
+    let pos = items[0].b[k] + items[0].b[sz];
+    let gap = 0;
+    if (mode === 'distribute') {
+      const last = items[items.length - 1].b;
+      const total = items.reduce((s, it) => s + it.b[sz], 0);
+      gap = (last[k] + last[sz] - items[0].b[k] - total) / (items.length - 1);
+    }
+    const n = mode === 'distribute' ? items.length - 1 : items.length;
+    for (let i = 1; i < n; i++) {
+      const it = items[i];
+      const target = pos + gap;
+      const d = round2(target - it.b[k]);
+      if (d) for (const el of it.u) el[k] += d;
+      pos = target + it.b[sz];
+    }
+    commit();
+  }
+
+  /**
+   * Ajunta per la forma: cada element (d'esquerra a dreta o de dalt a baix) es col·loca
+   * just després dels anteriors i es fa córrer cap enrere fins que el contorn toca el
+   * d'algun dels ja col·locats. Així les formes encaixen (hexàgons en bresca, triangles…).
+   */
+  function packByShape(units, horiz) {
+    if (units.length < 2) { toast('Per ajuntar cal seleccionar 2 elements o més'); return; }
+    detachOutside(selectedEls());
+    const k = horiz ? 'x' : 'y', sz = horiz ? 'w' : 'h';
+    const items = units.map((u) => ({ u, b: R.sceneBounds(u) }))
+      .sort((a, b) => a.b[k] - b.b[k] || (a.b[k] + a.b[sz]) - (b.b[k] + b.b[sz]));
+    const placed = [{ out: unitOutline(items[0].u), b: items[0].b }];
+    let end = items[0].b[k] + items[0].b[sz];
+    for (let i = 1; i < items.length; i++) {
+      const it = items[i];
+      // 1) Just a continuació de tot el que ja s'ha col·locat (sense tocar-se encara)
+      let d = end - it.b[k];
+      const move = (dd) => { if (dd) for (const el of it.u) el[k] += dd; };
+      move(d);
+      // 2) Cap enrere fins que el contorn toca algun dels anteriors
+      const out = unitOutline(it.u);
+      let gap = Infinity;
+      for (const p of placed) gap = Math.min(gap, contactGap(p.out, out, horiz));
+      if (gap === Infinity) {
+        // No toca cap: s'ajunta per la caixa amb l'anterior
+        const prev = placed[placed.length - 1].b;
+        gap = it.b[k] + d - (prev[k] + prev[sz]);
+      }
+      if (gap > 0.01) move(-gap);
+      const nb = R.sceneBounds(it.u);
+      placed.push({ out: unitOutline(it.u), b: nb });
+      end = Math.max(end, nb[k] + nb[sz]);
+    }
+    for (const it of items) for (const el of it.u) { el.x = round2(el.x); el.y = round2(el.y); }
+    commit();
+  }
+
   function nudge(dx, dy) {
     if (!S.selected.size) return;
     detachOutside(selectedEls());
@@ -1281,6 +1470,9 @@
     const [sx, sy] = evPos(e);
     if (pres) { presPointerDown(e, sx, sy); return; }
     if (renamingFrameId) endRenameFrame(true);
+    // Clicar el llenç treu el focus dels camps (cerca, mida…), perquè les dreceres tornin a funcionar
+    const ae = document.activeElement;
+    if (ae && ae !== ta && ae !== document.body && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(ae.tagName) && !ae.closest('dialog')) ae.blur();
     pointers.set(e.pointerId, { x: sx, y: sy });
     try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* res */ }
     closeCtxMenu();
@@ -1783,6 +1975,18 @@
       el.flipX = sx < 0 ? !o.flipX : !!o.flipX;
       el.flipY = sy < 0 ? !o.flipY : !!o.flipY;
     }
+    if (o.sideStrokes) {
+      let l = o.sideStrokes;
+      if (sx < 0) l = mirrorSideList(el, l, true);
+      if (sy < 0) l = mirrorSideList(el, l, false);
+      el.sideStrokes = l;
+    }
+    if (o.type === 'path') {
+      let p = o.polys;
+      if (sx < 0) p = mirrorPolys(p, true);
+      if (sy < 0) p = mirrorPolys(p, false);
+      el.polys = p;
+    }
     if (o.angle) {
       // Element girat: s'escala la mida i es mou el centre (una reflexió inverteix l'angle)
       let ang = o.angle;
@@ -1807,7 +2011,7 @@
       el.y = mapY(o.y);
       el.points = o.points.map((p) => [round2(p[0] * sx), round2(p[1] * sy)]);
     } else if (el.type === 'text') {
-      const s = drag.single === 'text' ? Math.abs(sy || sx) : Math.sqrt(Math.abs(sx * sy)) || 1;
+      const s = drag && drag.single === 'text' ? Math.abs(sy || sx) : Math.sqrt(Math.abs(sx * sy)) || 1;
       el.fontSize = clamp(round2(o.fontSize * s), 4, 1000);
       measureTextEl(el);
       const nx = mapX(o.x), ny = mapY(o.y);
@@ -1934,6 +2138,9 @@
   }
 
   /** Inverteix la selecció horitzontalment ('h') o verticalment ('v') respecte al seu centre. */
+  /** Reflecteix una forma fusionada dins de la seva caixa. */
+  const mirrorPolys = (polys, horiz) => polys.map((poly) => poly.map((r) => r.map((p) => (horiz ? [1 - p[0], p[1]] : [p[0], 1 - p[1]]))));
+
   function flipSelected(axis) {
     if (editing) commitText();
     const sel = selectedEls();
@@ -1964,6 +2171,8 @@
         if (horiz) el.flipX = !el.flipX;
         else el.flipY = !el.flipY;
       }
+      if (el.type === 'path') el.polys = mirrorPolys(el.polys, horiz);
+      if (el.sideStrokes) el.sideStrokes = mirrorSideList(el, el.sideStrokes, horiz);
       bump(el);
     }
     commit();
@@ -2205,10 +2414,16 @@
   /* =========================================================
    * Eines i interfície
    * ========================================================= */
+  let polyHintShown = false;
   function setTool(t) {
     if (t === 'image') { openImagePicker(); return; }
     if (editing) commitText();
     if (t === 'eyedropper' && S.tool !== 'eyedropper') eyedropPrev = S.tool;
+    // La primera vegada, es recorda on es tria el nombre de cares
+    if (t === 'polygon' && S.tool !== 'polygon' && !polyHintShown) {
+      polyHintShown = true;
+      toast('Polígon de ' + R.clampSides(S.style.sides) + ' cares: canvia-ho a «Cares del polígon» del panell' + (W <= 640 ? ' (botó «Estil»)' : ''), 4000);
+    }
     S.tool = t;
     if (cpEyedrop) setCpEyedrop(false);
     hoverId = null;
@@ -2391,6 +2606,7 @@
   }
 
   function applyTheme() {
+    try { if (!libEl.hidden) setTimeout(renderLibrary, 0); } catch (_) { /* encara no s'ha creat */ }
     document.documentElement.dataset.theme = S.theme;
     const meta = $('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', R.canvasBg(S.theme, S.background));
@@ -2422,6 +2638,10 @@
   const contextHasShape = () => bucketMode() || Array.from(contextTypes()).some((t) => SHAPES.has(t));
 
   function currentValue(key) {
+    if (key === 'stroke' && sideSel.size) {
+      const st = sideTarget();
+      if (st && st.id === sideSelFor) return sideColor(st, Math.min(...sideSel));
+    }
     const target = editing ? [editing.el] : selectedEls();
     const el = target.find((e) => appliesTo(key, e.type) && (key !== 'stroke' || e.stroke !== 'transparent' || SHAPES.has(e.type)));
     if (el) return el[key];
@@ -2434,6 +2654,7 @@
   }
 
   function updateProps() {
+    if (!sideTarget()) { sideSel.clear(); sideSelFor = null; }
     const types = contextTypes();
     const sel = selectedEls();
     const any = (key) => Array.from(types).some((t) => appliesTo(key, t));
@@ -2444,6 +2665,7 @@
     tgl.hidden = !show;
     tgl.setAttribute('aria-expanded', String(show && propsEl.classList.contains('open')));
 
+    const secVis = {};
     for (const sec of $$('[data-prop]', propsEl)) {
       const key = sec.dataset.prop;
       let vis;
@@ -2454,26 +2676,41 @@
       } else if (key === 'bucketTarget') vis = false;
       else if (key === 'layers' || key === 'actions' || key === 'transform') vis = sel.length > 0;
       else if (key === 'align') vis = sel.length > 1;
+      else if (key === 'distribute') vis = selectionUnits().length > 1;
+      else if (key === 'sideStrokes') vis = !!sideTarget();
+      else if (key === 'size') vis = sel.length > 0 && !editing;
+      else if (key === 'merge') vis = sel.filter(mergeable).length > 1;
       else if (key === 'fillStyle') vis = any('fillStyle') && currentValue('fill') !== 'transparent';
       else vis = any(key);
       sec.hidden = !vis;
+      secVis[key] = vis;
     }
     if (sel.length) {
       const units = selectionUnits();
       $('[data-action="group"]', propsEl).disabled = units.length < 2;
       $('[data-action="ungroup"]', propsEl).disabled = !sel.some((el) => targetGroup(el));
+      renderSidesMap();
+      syncSizeInputs();
+      const nUnits = selectionUnits().length;
+      for (const db of $$('[data-action^="distribute-"]', propsEl)) db.disabled = nUnits < 3;
       const lk = $('[data-action="link"]', propsEl);
       lk.disabled = sel.length !== 1;
+      lk.hidden = sel.length > 1; // amb diversos elements no es pot posar enllaç
       lk.title = sel.length === 1 && sel[0].link ? 'Edita l\'enllaç — Ctrl+K' : sel.length === 1 ? 'Afegeix un enllaç — Ctrl+K' : 'Enllaç: selecciona un sol element';
     }
     // El traç transparent només té sentit per a rectangles, rombes i el·lipses
     $('.swatches[data-key="stroke"] [data-value="transparent"]', propsEl).disabled = !contextHasShape();
     // Un pòsit sempre té color de fons
     $('.swatches[data-key="fill"] [data-value="transparent"]', propsEl).disabled = !bucket && types.size > 0 && Array.from(types).every((t) => t === 'note');
+    $('#fill-hint').hidden = !types.has('freedraw');
 
     for (const group of $$('[data-key]', propsEl)) {
       const key = group.dataset.key;
       const v = currentValue(key);
+      if (key === 'sides') {
+        const si = $('#sides-input');
+        if (document.activeElement !== si) si.value = R.clampSides(v);
+      }
       if (group.tagName === 'INPUT') {
         if (group.type === 'range') {
           group.value = v;
@@ -2493,6 +2730,8 @@
         custom.style.setProperty('--c', R.themeColor(v, S.theme));
       }
     }
+    syncActionBar(secVis);
+    if (!libEl.hidden) $('#lib-add').disabled = !S.selected.size;
     if (picker.key === 'stroke' || picker.key === 'fill') {
       // Si la propietat ja no es pot editar (canvi de selecció), es tanca el selector
       const sec = $('[data-prop="' + picker.key + '"]', propsEl);
@@ -2503,6 +2742,11 @@
 
   function setProp(key, value, doCommit) {
     if (doCommit === undefined) doCommit = true;
+    // Amb costats triats, el color del traç només s'aplica a aquests costats
+    if (key === 'stroke' && sideSel.size) {
+      const st = sideTarget();
+      if (st && st.id === sideSelFor && R.shapeSides(st)) { setSideStroke(st, value, doCommit); return; }
+    }
     const targets = editing ? [editing.el] : selectedEls();
     const ctxTypes = contextTypes();
     const onlyNotes = ctxTypes.size > 0 && Array.from(ctxTypes).every((t) => t === 'note');
@@ -2521,6 +2765,8 @@
       if (editing && el === editing.el && key === 'textAlign') editing.ref = textRef(el);
       if (el.type === 'text' && (key === 'fontSize' || key === 'fontFamily') && !el._editing) measureTextEl(el);
       if (key === 'shadow' && !value) delete el.shadow;
+      // Si canvia el nombre de cares o les cantonades, els colors per costat s'hi adapten
+      if (key === 'sides' && el.sideStrokes) { el.sideStrokes = fitSideList(el.sideStrokes, R.clampSides(value)); if (!el.sideStrokes) delete el.sideStrokes; }
       bump(el);
     }
     if (editing) { positionEditor(); ta.focus({ preventScroll: true }); }
@@ -2866,6 +3112,7 @@
 
   /** Punt dins de la forma (rectangle, rombe o el·lipse), tingui fons o no. */
   function insideShapeGeom(el, wx, wy) {
+    if (el.type === 'freedraw') return R.insideFreedraw(el, wx - el.x, wy - el.y);
     if (el.angle) {
       const c = R.elCenter(el);
       [wx, wy] = rotPt(wx, wy, c[0], c[1], -el.angle);
@@ -2874,6 +3121,8 @@
     if (lx < 0 || ly < 0 || lx > el.w || ly > el.h) return false;
     if (el.type === 'ellipse') return hw > 0 && hh > 0 && ((lx - hw) / hw) ** 2 + ((ly - hh) / hh) ** 2 <= 1;
     if (el.type === 'diamond') return hw > 0 && hh > 0 && Math.abs(lx - hw) / hw + Math.abs(ly - hh) / hh <= 1;
+    if (el.type === 'path') return R.insidePath(el, lx, ly);
+    if (el.type === 'polygon') return R.insidePolygonEl(el, lx, ly);
     return true;
   }
   /** Element de més amunt sota el punter; l'interior de les formes compta encara que no tinguin fons. */
@@ -2893,6 +3142,7 @@
     if (el.type === 'image') { drag.reason = drag.reason || 'image'; return; }
     if (tgt === 'fill') {
       if (!FILLED.has(el.type)) { drag.reason = drag.reason || 'nofill'; return; }
+      if (el.type === 'freedraw' && !R.freedrawLoop(el)) { drag.reason = drag.reason || 'notclosed'; return; }
       if (el.type === 'note') {
         if (S.style.fill === 'transparent') { drag.reason = drag.reason || 'notefill'; return; }
         if (el.fill === S.style.fill) { drag.reason = drag.reason || 'same'; return; }
@@ -2928,7 +3178,8 @@
   function finishPaint(d) {
     if (d.origs.size) { commit(); return; }
     const msg = {
-      nofill: 'Les línies, el llapis i el text no tenen fons. Tria «Traç» a «Pinta» per canviar-ne el color.',
+      nofill: 'Les línies i el text no tenen fons. Tria «Traç» a «Pinta» per canviar-ne el color.',
+      notclosed: 'Aquest traç de llapis no està tancat: perquè tingui fons, l\'inici ha de tocar el final o el traç s\'ha de creuar.',
       notefill: 'Els pòsits sempre tenen color: tria un color de fons per pintar-los.',
       notransparent: 'El traç transparent només es pot posar a les formes.',
       image: 'Les imatges no es poden pintar.',
@@ -3066,10 +3317,18 @@
   propsEl.addEventListener('input', (e) => {
     const t = e.target;
     if (t.type === 'range') setProp('opacity', +t.value, false);
+    if (t.id === 'sides-input') {
+      const n = Math.round(+t.value);
+      if (n >= 3 && n <= 24) setProp('sides', n, false);
+    }
   });
   propsEl.addEventListener('change', (e) => {
     const t = e.target;
     if (t.type === 'range' && !editing) commit();
+    if (t.id === 'sides-input') {
+      t.value = R.clampSides(t.value);
+      setProp('sides', +t.value);
+    }
   });
 
   /* --- Barra d'eines --- */
@@ -3116,7 +3375,11 @@
       case 'theme': toggleTheme(); break;
       case 'fit': fitToContent(); break;
       case 'clear': clearCanvas(); break;
-      case 'help': closeMenu(); $('#help-dialog').showModal(); break;
+      case 'help': openHelp(false); break;
+      case 'whats-new': openHelp(true); break;
+      case 'new-board': openNewBoard(); break;
+      case 'lib-add': addSelectionToLibrary(); break;
+      case 'library': toggleLibrary(); break;
       case 'undo': undo(); break;
       case 'redo': redo(); break;
       case 'zoom-in': zoomStep(1); break;
@@ -3126,6 +3389,11 @@
       case 'duplicate': duplicateSelected(); break;
       case 'export-selection': openExport(); break;
       case 'link': startLinkEdit(); break;
+      case 'merge-union': mergeSelected('union'); break;
+      case 'merge-subtract': mergeSelected('subtract'); break;
+      case 'merge-intersect': mergeSelected('intersect'); break;
+      case 'merge-exclude': mergeSelected('exclude'); break;
+      case 'rasterize': rasterizeSelected(); break;
       case 'group': groupSelected(); break;
       case 'ungroup': ungroupSelected(); break;
       case 'rotate-left': rotateSelectedBy(-Math.PI / 2); break;
@@ -3141,6 +3409,9 @@
       }
       default:
         if (a.indexOf('align-') === 0) alignSelected(a.slice(6));
+        else if (a === 'distribute-h' || a === 'distribute-v') spreadSelected('distribute', a === 'distribute-h');
+        else if (a === 'pack-h' || a === 'pack-v') spreadSelected('pack', a === 'pack-h');
+        else if (a === 'pack-shape-h' || a === 'pack-shape-v') spreadSelected('packshape', a === 'pack-shape-h');
     }
   }
   document.addEventListener('click', (e) => {
@@ -3172,6 +3443,53 @@
     });
   }
 
+  /* --- Nova pissarra --- */
+  let pendingNew = false; // s'ha triat «Desa-la primer» i s'espera que es desi el fitxer
+  function openNewBoard() {
+    closeMenu();
+    closeCtxMenu();
+    if (editing) commitText();
+    const n = S.elements.length;
+    if (!n && !S.bgImage) { newBoard(); return; }
+    const parts = [];
+    if (n) parts.push(n === 1 ? '1 element' : n + ' elements');
+    if (S.bgImage) parts.push('una imatge de fons');
+    $('#new-msg').textContent = 'La pissarra actual té ' + parts.join(' i ') +
+      (S.fileName ? ' («' + S.fileName + '»)' : '') + '. Vols desar-la en un fitxer abans de començar-ne una de nova? ' +
+      'Si no la deses, es perdrà: la pissarra nova la substitueix en aquest navegador i no es pot desfer.';
+    const dlg = $('#new-dialog');
+    dlg.returnValue = '';
+    dlg.showModal();
+    $('#new-save').focus();
+    dlg.addEventListener('close', () => {
+      if (dlg.returnValue === 'discard') newBoard();
+      else if (dlg.returnValue === 'save') {
+        pendingNew = true;
+        openSaveDialog();
+      }
+    }, { once: true });
+  }
+  /** Comença una pissarra buida: sense elements, ni fons, ni nom, amb la vista inicial i l'historial nou. */
+  function newBoard() {
+    if (editing) commitText();
+    if (renamingFrameId) endRenameFrame(false);
+    linkEditId = null;
+    S.elements = [];
+    S.selected = new Set();
+    S.editingGroup = null;
+    setBackground(null);
+    setBgImage(null);
+    setFileName(null);
+    for (const k of Object.keys(files)) delete files[k];
+    S.view = { x: 0, y: 0, zoom: 1 };
+    history.stack = [];
+    history.index = -1;
+    commit();
+    afterViewChange();
+    updateProps();
+    toast('Pissarra nova');
+  }
+
   async function clearCanvas() {
     if (!S.elements.length) return;
     const ok = await confirmDialog('Vols esborrar tot el dibuix? Ho podràs desfer amb Ctrl+Z.', 'Neteja');
@@ -3189,7 +3507,7 @@
   const TOOL_KEYS = {
     v: 'selection', 1: 'selection', h: 'hand', r: 'rectangle', 2: 'rectangle', d: 'diamond', 3: 'diamond',
     o: 'ellipse', 4: 'ellipse', a: 'arrow', 5: 'arrow', l: 'line', 6: 'line', p: 'freedraw', 7: 'freedraw',
-    t: 'text', 8: 'text', n: 'note', f: 'frame', 9: 'image', e: 'eraser', 0: 'eraser', b: 'bucket', i: 'eyedropper',
+    t: 'text', 8: 'text', n: 'note', f: 'frame', k: 'polygon', 9: 'image', e: 'eraser', 0: 'eraser', b: 'bucket', i: 'eyedropper',
   };
   function isTypingTarget(t) {
     if (!t) return false;
@@ -3217,6 +3535,10 @@
       if (k === 'g') { e.preventDefault(); if (e.shiftKey) ungroupSelected(); else groupSelected(); return; }
       if (k === 'd') { e.preventDefault(); duplicateSelected(); return; }
       if (k === 'k') { e.preventDefault(); startLinkEdit(); return; }
+      if (e.altKey && !e.shiftKey && S.selected.size) {
+        const mop = { KeyU: 'union', KeyS: 'subtract', KeyI: 'intersect', KeyX: 'exclude' }[e.code];
+        if (mop) { e.preventDefault(); mergeSelected(mop); return; }
+      }
       if (k === 's') { e.preventDefault(); openSaveDialog(); return; }
       if (k === 'o') { e.preventDefault(); openFilePicker(); return; }
       if (k === 'e' && e.shiftKey) { e.preventDefault(); openExport(); return; }
@@ -3232,6 +3554,8 @@
     if (e.altKey && e.shiftKey && e.code === 'KeyR') { e.preventDefault(); rotateSelectedBy(-Math.PI / 2); return; }
     if (e.altKey && e.shiftKey && e.code === 'KeyC') { e.preventDefault(); copyAsPng(); return; }
     if (e.altKey && e.shiftKey && e.code === 'KeyP') { e.preventDefault(); startPresentation(0); return; }
+    if (e.shiftKey && !e.altKey && !mod && e.code === 'KeyL') { e.preventDefault(); toggleLibrary(); return; }
+    if (e.altKey && e.shiftKey && (e.code === 'KeyH' || e.code === 'KeyV') && S.selected.size) { e.preventDefault(); spreadSelected('distribute', e.code === 'KeyH'); return; }
     if (e.altKey && !e.shiftKey && !mod && e.code === 'KeyZ') { e.preventDefault(); toggleZen(); return; }
     if (e.shiftKey && e.code === 'Digit1') { e.preventDefault(); fitToContent(); return; }
     if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); ctxFromKeyboard(); return; }
@@ -3272,7 +3596,7 @@
         return;
       }
       case '?':
-        $('#help-dialog').showModal();
+        openHelp(false);
         return;
     }
     if (e.shiftKey && !drag && S.selected.size) {
@@ -3295,8 +3619,24 @@
   /* =========================================================
    * Porta-retalls
    * ========================================================= */
+  /**
+   * Identificador d'aquesta pissarra (un per navegador). Viatja amb el que es copia per saber,
+   * en enganxar, si ve d'una altra pissarra i cal adaptar-ne la mida al zoom d'aquí.
+   */
+  const BOARD_ID = (() => {
+    let id = null;
+    try { id = localStorage.getItem('pissarra:board'); } catch (_) { /* sense emmagatzematge */ }
+    if (!id) {
+      id = 'b_' + uid() + uid();
+      try { localStorage.setItem('pissarra:board', id); } catch (_) { /* res */ }
+    }
+    return id;
+  })();
   function clipboardPayload(els) {
-    return JSON.stringify({ type: 'pissarra/clipboard', elements: serialize(els), files: usedFiles(els) });
+    return JSON.stringify({
+      type: 'pissarra/clipboard', elements: serialize(els), files: usedFiles(els),
+      zoom: S.view.zoom, board: BOARD_ID, app: VERSION,
+    });
   }
   document.addEventListener('copy', (e) => {
     if (isTypingTarget(document.activeElement) || editing) return;
@@ -3331,7 +3671,14 @@
   function pasteText(txt) {
     let data = null;
     try { data = JSON.parse(txt); } catch (_) { /* text normal */ }
-    if (data && data.type === 'pissarra/clipboard' && Array.isArray(data.elements)) { pasteElements(data.elements, data.files); return; }
+    if (data && data.type === 'pissarra/clipboard' && Array.isArray(data.elements)) {
+      // D'una altra pissarra: es manté la mida que tenia a la pantalla en copiar-ho
+      const foreign = data.board && data.board !== BOARD_ID && +data.zoom > 0;
+      const n = pasteElements(data.elements, data.files, foreign ? +data.zoom : null);
+      const vnote = newerVersionNote(data.app, data.elements.length - (n || 0));
+      if (vnote) toast('S\'ha enganxat. ' + vnote, 7000);
+      return;
+    }
     if (data && (data.type === 'excalidraw/clipboard' || data.type === 'excalidraw') && Array.isArray(data.elements)) {
       const r = fromExcalidraw(data);
       pasteElements(r.elements, r.files);
@@ -3573,6 +3920,7 @@
   function applyToolbarPos() {
     if (S.toolbarPos) document.documentElement.dataset.toolbar = S.toolbarPos;
     else delete document.documentElement.dataset.toolbar;
+    requestAnimationFrame(() => placeActionBar());
     const pos = toolbarPos();
     for (const b of $$('#tbpos-seg [data-tbpos]')) {
       const on = b.dataset.tbpos === pos;
@@ -3589,6 +3937,799 @@
     saveSoon();
   });
   if (mqPhone.addEventListener) mqPhone.addEventListener('change', () => { applyToolbarPos(); updateUI(); });
+
+  /* =========================================================
+   * Llibreria d'elements personalitzats
+   * Es desa al navegador (a part del dibuix), i serveix per a qualsevol pissarra.
+   * ========================================================= */
+  const LIB_KEY = 'pissarra:library';
+  const LIB_EXT = '.pissarralib';
+  const libEl = $('#library');
+  const libGrid = $('#lib-grid');
+  const libMenu = $('#lib-menu');
+  const libSearch = $('#lib-search');
+  const libThumbs = new Map(); // id + tema → imatge en miniatura
+  const validLibItem = (it) => it && typeof it.id === 'string' && Array.isArray(it.elements) && it.elements.length > 0;
+  let library = (() => {
+    try {
+      const d = JSON.parse(localStorage.getItem(LIB_KEY) || 'null');
+      return d && Array.isArray(d.items) ? d.items.filter(validLibItem) : [];
+    } catch (_) { return []; }
+  })();
+  function saveLibrary() {
+    try {
+      localStorage.setItem(LIB_KEY, JSON.stringify({ version: 1, app: VERSION, items: library }));
+      return true;
+    } catch (_) {
+      toast('La llibreria no cap al navegador (massa imatges?). Exporta-la per no perdre-la.', 6000);
+      return false;
+    }
+  }
+
+  /* --- Noms a l'atzar: un nom i un adjectiu que hi concorda --- */
+  const RN_M = ['Núvol', 'Estel', 'Riu', 'Bosc', 'Far', 'Cargol', 'Drac', 'Pi', 'Vaixell', 'Globus', 'Llamp', 'Roure', 'Gat', 'Mussol', 'Coet'];
+  const RN_F = ['Lluna', 'Estrella', 'Guineu', 'Balena', 'Muntanya', 'Onada', 'Ploma', 'Papallona', 'Illa', 'Bombolla', 'Brúixola', 'Tortuga', 'Flor', 'Clau', 'Espurna'];
+  const RN_A = [['blau', 'blava'], ['verd', 'verda'], ['vermell', 'vermella'], ['daurat', 'daurada'], ['petit', 'petita'],
+    ['valent', 'valenta'], ['tranquil', 'tranquil·la'], ['brillant', 'brillant'], ['alegre', 'alegre'], ['lleuger', 'lleugera'],
+    ['misteriós', 'misteriosa'], ['gegant', 'gegant'], ['curiós', 'curiosa'], ['rodó', 'rodona'], ['silenciós', 'silenciosa']];
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  function randomName() {
+    for (let i = 0; i < 20; i++) {
+      const fem = Math.random() < 0.5;
+      const n = pick(fem ? RN_F : RN_M) + ' ' + pick(RN_A)[fem ? 1 : 0];
+      if (!library.some((it) => it.name === n)) return n;
+    }
+    return 'Element ' + (library.length + 1);
+  }
+  function uniqueName(n, exceptId) {
+    const taken = (x) => library.some((it) => it.name === x && it.id !== exceptId);
+    if (!taken(n)) return n;
+    let k = 2;
+    while (taken(n + ' (' + k + ')')) k++;
+    return n + ' (' + k + ')';
+  }
+
+  /* --- Diàleg per demanar un nom --- */
+  const dlgPrompt = $('#prompt-dialog');
+  const promptInput = $('#prompt-input');
+  function promptDialog(o) {
+    $('#prompt-title').textContent = o.title;
+    $('#prompt-label').textContent = o.label;
+    $('#prompt-hint').textContent = o.hint || '';
+    $('#prompt-hint').hidden = !o.hint;
+    $('#prompt-suffix').textContent = o.suffix || '';
+    $('#prompt-suffix').hidden = !o.suffix;
+    $('#prompt-ok').textContent = o.ok || 'D\'acord';
+    promptInput.value = o.value || '';
+    promptInput.placeholder = o.placeholder || '';
+    dlgPrompt.returnValue = '';
+    dlgPrompt.showModal();
+    promptInput.focus();
+    promptInput.select();
+    return new Promise((res) => {
+      dlgPrompt.addEventListener('close', () => res(dlgPrompt.returnValue === 'ok' ? promptInput.value : null), { once: true });
+    });
+  }
+  promptInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); dlgPrompt.close('ok'); }
+  });
+
+  /* --- Panell --- */
+  function openLibrary() {
+    closeMenu();
+    closeCtxMenu();
+    libEl.hidden = false;
+    $('#lib-btn').setAttribute('aria-pressed', 'true');
+    renderLibrary();
+  }
+  function closeLibrary() {
+    libEl.hidden = true;
+    libMenu.hidden = true;
+    $('#lib-btn').setAttribute('aria-pressed', 'false');
+  }
+  const toggleLibrary = () => (libEl.hidden ? openLibrary() : closeLibrary());
+
+  function libThumb(item) {
+    const key = item.id + '|' + S.theme + '|' + (item.v || 0);
+    let url = libThumbs.get(key);
+    if (url) return url;
+    try {
+      const els = item.elements.filter(isValidElement).map(normalizeElement);
+      const svg = R.toSVG(els, { theme: S.theme, bg: false, scale: 1, files: item.files || {}, pad: 6 });
+      url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    } catch (_) { url = ''; }
+    libThumbs.set(key, url);
+    return url;
+  }
+  function renderLibrary() {
+    if (libEl.hidden) return;
+    const q = libSearch.value.trim().toLowerCase();
+    const list = library.filter((it) => !q || (it.name || '').toLowerCase().includes(q));
+    libGrid.textContent = '';
+    $('#lib-empty').hidden = library.length > 0;
+    $('#lib-noresults').hidden = !library.length || list.length > 0;
+    $('#lib-export').disabled = !library.length;
+    $('#lib-add').disabled = !S.selected.size;
+    $('#lib-count').textContent = library.length ? '(' + library.length + ')' : '';
+    for (const it of list) {
+      const card = document.createElement('div');
+      card.className = 'lib-item';
+      card.dataset.id = it.id;
+      card.draggable = true;
+      const th = document.createElement('button');
+      th.type = 'button';
+      th.className = 'lib-thumb';
+      th.title = 'Insereix «' + it.name + '» (o arrossega-ho a la pissarra)';
+      const img = document.createElement('img');
+      img.alt = '';
+      img.draggable = false;
+      img.src = libThumb(it);
+      th.appendChild(img);
+      const meta = document.createElement('div');
+      meta.className = 'lib-meta';
+      const nm = document.createElement('span');
+      nm.className = 'lib-name';
+      nm.textContent = it.name;
+      nm.title = it.name;
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'lib-more';
+      more.setAttribute('aria-label', 'Opcions de «' + it.name + '»');
+      more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/></svg>';
+      meta.append(nm, more);
+      card.append(th, meta);
+      libGrid.appendChild(card);
+    }
+  }
+  const libItem = (id) => library.find((it) => it.id === id);
+
+  function insertLibraryItem(it, at) {
+    if (!it) return;
+    if (editing) commitText();
+    ctxPasteAt = at || null;
+    try { pasteElements(JSON.parse(JSON.stringify(it.elements)), it.files || {}); } finally { ctxPasteAt = null; }
+    if (W <= 640) closeLibrary(); // al mòbil, el panell taparia el que s'acaba d'inserir
+  }
+
+  async function addSelectionToLibrary() {
+    if (editing) commitText();
+    closeCtxMenu();
+    const sel = withFrameChildren(S.elements.filter((el) => S.selected.has(el.id)));
+    if (!sel.length) { toast('Selecciona el que vulguis afegir a la llibreria'); return; }
+    const sug = randomName();
+    const name = await promptDialog({
+      title: 'Afegeix a la llibreria', label: 'Nom de l\'element', value: '', placeholder: sug, ok: 'Afegeix',
+      hint: 'Si no hi poses cap nom, es dirà «' + sug + '».',
+    });
+    if (name === null) return;
+    const item = {
+      id: 'lib_' + uid(), name: uniqueName((name.trim() || sug).slice(0, 60)), created: Date.now(),
+      elements: serialize(sel), files: usedFiles(sel),
+    };
+    library.unshift(item);
+    if (!saveLibrary()) { library.shift(); return; }
+    openLibrary();
+    toast('«' + item.name + '» s\'ha afegit a la llibreria');
+  }
+
+  function libFileData(items) {
+    return JSON.stringify({ type: 'pissarra-library', version: 1, app: VERSION, items });
+  }
+  function exportLibraryItem(it) {
+    download(new Blob([libFileData([it])], { type: 'application/json' }), (cleanFileName(it.name) || 'element') + LIB_EXT);
+    toast('S\'ha exportat «' + it.name + '»');
+  }
+  async function exportLibrary() {
+    if (!library.length) return;
+    const name = await promptDialog({
+      title: 'Exporta la llibreria', label: 'Nom del fitxer', value: 'llibreria-pissarra', suffix: LIB_EXT, ok: 'Exporta',
+      hint: library.length === 1 ? 'Es desarà 1 element.' : 'Es desaran els ' + library.length + ' elements.',
+    });
+    if (name === null) return;
+    const clean = cleanFileName(name.replace(/\.pissarralib$/i, '')) || 'llibreria-pissarra';
+    download(new Blob([libFileData(library)], { type: 'application/json' }), clean + LIB_EXT);
+    toast('S\'ha exportat «' + clean + LIB_EXT + '»');
+  }
+
+  /** Afegeix a la llibreria els elements d'un fitxer (de Pissarra o de l'Excalidraw). Retorna quants. */
+  function importLibraryData(d) {
+    let incoming = [];
+    if (d && d.type === 'pissarra-library' && Array.isArray(d.items)) incoming = d.items.filter(validLibItem);
+    else if (d && d.type === 'excalidrawlib') {
+      const raw = Array.isArray(d.libraryItems) ? d.libraryItems : Array.isArray(d.library) ? d.library.map((els) => ({ elements: els })) : [];
+      for (const li of raw) {
+        const conv = fromExcalidraw({ elements: li.elements || [], files: d.files || {} });
+        if (conv.elements.length) incoming.push({ id: 'lib_' + uid(), name: li.name || '', elements: conv.elements, files: conv.files });
+      }
+    } else throw new Error('format');
+    let added = 0;
+    for (const src of incoming.slice().reverse()) {
+      const it = {
+        id: String(src.id), name: String(src.name || '').slice(0, 60), created: +src.created || Date.now(),
+        elements: src.elements, files: src.files && typeof src.files === 'object' ? sanitizeFiles(src.files) : {},
+      };
+      const same = libItem(it.id);
+      if (same && JSON.stringify(same.elements) === JSON.stringify(it.elements)) continue; // ja hi és
+      if (same) it.id = 'lib_' + uid();
+      it.name = uniqueName(it.name || randomName());
+      library.unshift(it);
+      added++;
+    }
+    if (added && !saveLibrary()) { library.splice(0, added); return 0; }
+    return added;
+  }
+  async function importLibraryFile(file) {
+    try {
+      const n = importLibraryData(JSON.parse(await file.text()));
+      openLibrary();
+      toast(n ? (n === 1 ? 'S\'ha afegit 1 element a la llibreria' : 'S\'han afegit ' + n + ' elements a la llibreria') : 'Aquests elements ja eren a la llibreria');
+      return true;
+    } catch (_) {
+      toast('Aquest fitxer no és una llibreria de Pissarra ni de l\'Excalidraw');
+      return false;
+    }
+  }
+
+  async function renameLibraryItem(it) {
+    const name = await promptDialog({ title: 'Reanomena', label: 'Nom de l\'element', value: it.name, placeholder: it.name, ok: 'Desa' });
+    if (name === null || !name.trim()) return;
+    it.name = uniqueName(name.trim().slice(0, 60), it.id);
+    saveLibrary();
+    renderLibrary();
+  }
+  async function deleteLibraryItem(it) {
+    const ok = await confirmDialog('Vols treure «' + it.name + '» de la llibreria?', 'Treu-lo');
+    if (!ok) return;
+    library = library.filter((x) => x.id !== it.id);
+    saveLibrary();
+    renderLibrary();
+  }
+
+  /* --- Esdeveniments del panell --- */
+  $('#lib-btn').addEventListener('click', toggleLibrary);
+  $('#lib-close').addEventListener('click', closeLibrary);
+  $('#lib-add').addEventListener('click', addSelectionToLibrary);
+  $('#lib-export').addEventListener('click', exportLibrary);
+  const libFile = $('#file-lib');
+  $('#lib-import').addEventListener('click', () => { libFile.value = ''; libFile.click(); });
+  libFile.addEventListener('change', () => { const f = libFile.files && libFile.files[0]; if (f) importLibraryFile(f); });
+  libSearch.addEventListener('input', renderLibrary);
+  let libMenuFor = null;
+  libGrid.addEventListener('click', (e) => {
+    const card = e.target.closest('.lib-item');
+    if (!card) return;
+    const it = libItem(card.dataset.id);
+    if (e.target.closest('.lib-more')) {
+      const r = e.target.closest('.lib-more').getBoundingClientRect();
+      const ar = app.getBoundingClientRect();
+      libMenuFor = it;
+      libMenu.hidden = false;
+      const mw = libMenu.offsetWidth, mh = libMenu.offsetHeight;
+      libMenu.style.left = clamp(r.right - ar.left - mw, 8, W - mw - 8) + 'px';
+      libMenu.style.top = (r.bottom - ar.top + mh + 8 > H ? r.top - ar.top - mh - 4 : r.bottom - ar.top + 4) + 'px';
+      $('button', libMenu).focus();
+      return;
+    }
+    if (e.target.closest('.lib-thumb')) insertLibraryItem(it);
+  });
+  libMenu.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lib]');
+    if (!b || !libMenuFor) return;
+    const it = libMenuFor;
+    libMenu.hidden = true;
+    libMenuFor = null;
+    if (b.dataset.lib === 'insert') insertLibraryItem(it);
+    else if (b.dataset.lib === 'rename') renameLibraryItem(it);
+    else if (b.dataset.lib === 'export') exportLibraryItem(it);
+    else if (b.dataset.lib === 'delete') deleteLibraryItem(it);
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!libMenu.hidden && !libMenu.contains(e.target) && !e.target.closest('.lib-more')) libMenu.hidden = true;
+  }, true);
+  libEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      if (!libMenu.hidden) libMenu.hidden = true; else closeLibrary();
+    }
+  });
+  libMenu.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); libMenu.hidden = true; } });
+  // Arrossegar un element de la llibreria a la pissarra
+  libGrid.addEventListener('dragstart', (e) => {
+    const card = e.target.closest('.lib-item');
+    if (!card || !e.dataTransfer) return;
+    e.dataTransfer.setData('application/x-pissarra-lib', card.dataset.id);
+    e.dataTransfer.effectAllowed = 'copy';
+  });
+
+  /* =========================================================
+   * Barra d'accions de la selecció (més d'un element)
+   * Capes, gira i inverteix, alinea, distribueix i ajunta, fusiona i accions surten en una
+   * barra sota la barra d'eines (o a sobre, si és a baix) i desapareixen del panell.
+   * ========================================================= */
+  const actionBar = $('#action-bar');
+  const AB_KEYS = ['layers', 'transform', 'align', 'distribute', 'merge', 'actions'];
+  const abGroups = {};
+  (function buildActionBar() {
+    for (const key of AB_KEYS) {
+      const sec = $('[data-prop="' + key + '"]', propsEl);
+      if (!sec) continue;
+      const g = document.createElement('div');
+      g.className = 'ab-group';
+      g.setAttribute('role', 'group');
+      const label = $('h3', sec).textContent;
+      g.setAttribute('aria-label', label);
+      const lab = document.createElement('span');
+      lab.className = 'ab-label';
+      lab.textContent = label;
+      const box = document.createElement('div');
+      box.className = 'ab-buttons';
+      for (const b of $$('button[data-action]', sec)) {
+        const c = b.cloneNode(true);
+        c.removeAttribute('id');
+        c.setAttribute('aria-label', (b.title || '').split(' — ')[0]);
+        box.appendChild(c);
+      }
+      g.append(lab, box);
+      actionBar.appendChild(g);
+      abGroups[key] = g;
+    }
+  })();
+  const actionBarOn = () => S.selected.size > 1 && !editing && !bucketMode() && !S.zen && !pres && S.tool === 'selection';
+  /** Sincronitza la barra amb el panell (visibilitat i estat dels botons) i la col·loca. */
+  function syncActionBar(secVis) {
+    const on = actionBarOn();
+    for (const key of AB_KEYS) {
+      const sec = $('[data-prop="' + key + '"]', propsEl);
+      if (on && sec) sec.hidden = true;
+      if (abGroups[key]) abGroups[key].hidden = !(on && secVis[key]);
+    }
+    if (!on) { actionBar.hidden = true; document.documentElement.classList.remove('abar-bottom'); return; }
+    for (const c of $$('button[data-action]', actionBar)) {
+      const o = $('button[data-action="' + c.dataset.action + '"]', propsEl);
+      if (!o) continue;
+      c.disabled = o.disabled;
+      c.hidden = o.hidden;
+      if (c.title !== o.title) { c.title = o.title; c.setAttribute('aria-label', (o.title || '').split(' — ')[0]); }
+    }
+    actionBar.hidden = false;
+    placeActionBar();
+  }
+  function placeActionBar() {
+    if (actionBar.hidden) return;
+    const ar = app.getBoundingClientRect();
+    const tb = toolbar.getBoundingClientRect();
+    const edges = uiEdges();
+    // A l'ordinador, que no tapi el panell d'estil de l'esquerra
+    let minLeft = 8;
+    if (W > 640 && propsEl.classList.contains('visible')) minLeft = Math.max(minLeft, propsEl.getBoundingClientRect().right - ar.left + 8);
+    actionBar.style.maxWidth = Math.max(160, W - minLeft - 8) + 'px';
+    const bh = actionBar.offsetHeight;
+    const atTop = tb.top - ar.top < H / 2;
+    const top = atTop ? tb.bottom - ar.top + 8 : edges.bottom - bh - 8;
+    // Que no tapi el minimapa: si són a la mateixa alçada, la barra s'acaba abans
+    let maxRight = W - 8;
+    if (!mmEl.hidden) {
+      const m = mmEl.getBoundingClientRect();
+      const mt = m.top - ar.top, mb = m.bottom - ar.top;
+      if (m.height && top < mb && top + bh > mt) maxRight = Math.min(maxRight, m.left - ar.left - 8);
+    }
+    actionBar.style.maxWidth = Math.max(160, maxRight - minLeft) + 'px';
+    const bw2 = actionBar.offsetWidth;
+    const left = clamp(W / 2 - bw2 / 2, minLeft, Math.max(minLeft, maxRight - bw2));
+    actionBar.style.left = Math.round(left) + 'px';
+    actionBar.style.top = Math.round(top) + 'px';
+    // Els avisos pugen per sobre de la barra quan és a baix
+    document.documentElement.classList.toggle('abar-bottom', !atTop);
+    if (!atTop) document.documentElement.style.setProperty('--abar-off', Math.round(H - top + 10) + 'px');
+  }
+  window.addEventListener('resize', () => requestAnimationFrame(placeActionBar));
+
+  /* =========================================================
+   * Mida escrita a mà (amplada i alçada)
+   * ========================================================= */
+  const sizeW = $('#size-w'), sizeH = $('#size-h'), sizeLock = $('#size-lock');
+  /** Mida actual de la selecció: d'un sol element, la seva (sense girar); si no, la del requadre. */
+  function selectionSize() {
+    const sel = selectedEls();
+    if (!sel.length) return null;
+    if (sel.length === 1) {
+      const el = sel[0];
+      if (LINEAR.has(el.type) || el.type === 'freedraw') {
+        const b = R.rawBounds(el);
+        return { w: b.w, h: b.h, single: el, pts: true, b };
+      }
+      return { w: el.w, h: el.h, single: el };
+    }
+    const b = selectionBounds();
+    return { w: b.w, h: b.h, b };
+  }
+  const fmtDim = (v) => String(Math.round(v * 10) / 10);
+  function syncSizeInputs() {
+    const s = selectionSize();
+    if (!s) return;
+    const textOnly = s.single && s.single.type === 'text';
+    if (document.activeElement !== sizeW) sizeW.value = fmtDim(s.w);
+    if (document.activeElement !== sizeH) sizeH.value = fmtDim(s.h);
+    // Una línia recta horitzontal o vertical no té alçada (o amplada) per escalar
+    sizeW.disabled = s.w < 0.05;
+    sizeH.disabled = s.h < 0.05;
+    const locked = textOnly || !!S.style.lockRatio;
+    sizeLock.setAttribute('aria-pressed', String(locked));
+    sizeLock.disabled = textOnly;
+    sizeLock.title = textOnly ? 'El text sempre manté les proporcions (canvia la mida de la lletra)' : 'Mantén les proporcions';
+  }
+  /** Aplica una amplada o una alçada noves (amb les proporcions, si cal). */
+  function applySize(which, value) {
+    const s = selectionSize();
+    if (!s || !(value > 0)) { syncSizeInputs(); return; }
+    value = clamp(value, 1, 100000);
+    let nw = s.w, nh = s.h;
+    const locked = (s.single && s.single.type === 'text') || S.style.lockRatio;
+    if (which === 'w') { nw = value; if (locked && s.w > 0) nh = s.h * (value / s.w); }
+    else { nh = value; if (locked && s.h > 0) nw = s.w * (value / s.h); }
+    const sx = s.w > 0.05 ? nw / s.w : 1, sy = s.h > 0.05 ? nh / s.h : 1;
+    if (Math.abs(sx - 1) < 1e-6 && Math.abs(sy - 1) < 1e-6) { syncSizeInputs(); return; }
+    detachOutside(selectedEls());
+    const el = s.single;
+    if (el && !s.pts) {
+      if (el.type === 'text') {
+        el.fontSize = clamp(round2(el.fontSize * (which === 'w' ? sx : sy)), 4, 1000);
+        measureTextEl(el);
+        bump(el);
+      } else {
+        // La cantonada de dalt a l'esquerra (girada amb l'element) no es mou
+        const a = el.angle || 0, cs = Math.cos(a), sn = Math.sin(a);
+        const cx = el.x + el.w / 2, cy = el.y + el.h / 2;
+        const kx = cx - (el.w / 2) * cs + (el.h / 2) * sn, ky = cy - (el.w / 2) * sn - (el.h / 2) * cs;
+        el.w = round2(el.w * sx);
+        el.h = round2(el.h * sy);
+        const ncx = kx + (el.w / 2) * cs - (el.h / 2) * sn, ncy = ky + (el.w / 2) * sn + (el.h / 2) * cs;
+        el.x = round2(ncx - el.w / 2);
+        el.y = round2(ncy - el.h / 2);
+        bump(el);
+      }
+    } else {
+      // Línies, llapis o diversos elements: s'escalen des del costat de dalt a l'esquerra del requadre
+      const b = s.b;
+      for (const e of selectedEls()) applyScale(e, JSON.parse(JSON.stringify(e, stripPrivate)), b, b.x, b.y, sx, sy);
+    }
+    commit();
+    updateProps();
+  }
+  for (const [inp, which] of [[sizeW, 'w'], [sizeH, 'h']]) {
+    inp.addEventListener('change', () => applySize(which, parseFloat(String(inp.value).replace(',', '.'))));
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
+      else if (e.key === 'Escape') { e.preventDefault(); syncSizeInputs(); inp.blur(); }
+    });
+  }
+  sizeLock.addEventListener('click', () => {
+    S.style.lockRatio = !S.style.lockRatio;
+    saveSoon();
+    syncSizeInputs();
+  });
+
+  /* =========================================================
+   * Colors per costat de les figures
+   * ========================================================= */
+  const SIDED = new Set(['rectangle', 'diamond', 'polygon']);
+  const sidesMap = $('#sides-map');
+  const sideSel = new Set();   // costats triats al panell
+  let sideSelFor = null;       // element al qual pertanyen
+  /** L'element seleccionat, si és una sola figura amb costats rectes. */
+  function sideTarget() {
+    const sel = editing ? [] : selectedEls();
+    return sel.length === 1 && SIDED.has(sel[0].type) ? sel[0] : null;
+  }
+  const sideCount = (el) => (el.type === 'polygon' ? R.clampSides(el.sides) : 4);
+  /** Ajusta la llista de colors per costat a n costats (null: el color del traç de la figura). */
+  function fitSideList(list, n) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const c = list && list[i];
+      out.push(typeof c === 'string' && (c === 'transparent' || /^#[0-9a-f]{3,8}$/i.test(c)) ? c.toLowerCase() : null);
+    }
+    return out.some((c) => c != null) ? out : null;
+  }
+  /** Reordena els colors per costat quan la figura s'inverteix (cada costat va al seu mirall). */
+  function mirrorSideList(el, list, horiz) {
+    const sides = R.shapeSides(el);
+    if (!list || !sides) return list;
+    const mids = sides.map(([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+    const out = new Array(list.length).fill(null);
+    mids.forEach((m, i) => {
+      const t = horiz ? [el.w - m[0], m[1]] : [m[0], el.h - m[1]];
+      let best = 0, bd = Infinity;
+      mids.forEach((q, j) => { const d = Math.hypot(q[0] - t[0], q[1] - t[1]); if (d < bd) { bd = d; best = j; } });
+      out[best] = list[i];
+    });
+    return out;
+  }
+  function sideColor(el, i) {
+    const c = el.sideStrokes && el.sideStrokes[i];
+    return c == null ? el.stroke : c;
+  }
+  /** Aplica un color (o 'transparent') als costats triats. */
+  function setSideStroke(el, value, doCommit) {
+    const n = sideCount(el);
+    const list = el.sideStrokes ? el.sideStrokes.slice() : new Array(n).fill(null);
+    for (const i of sideSel) if (i < n) list[i] = value === el.stroke ? null : value;
+    el.sideStrokes = fitSideList(list, n);
+    if (!el.sideStrokes) delete el.sideStrokes;
+    if (value !== 'transparent') S.style.lastStroke = value;
+    bump(el);
+    updateProps();
+    requestRender();
+    if (doCommit) commit();
+  }
+
+  /** Dibuix petit de la figura al panell, amb un costat clicable per a cada costat. */
+  function renderSidesMap() {
+    const el = sideTarget();
+    if (!el) { sideSel.clear(); sideSelFor = null; return; }
+    if (sideSelFor !== el.id) { sideSel.clear(); sideSelFor = el.id; }
+    const sides = R.shapeSides(el);
+    $('#sides-note').textContent = sides
+      ? 'Toca un costat (o diversos) i tria\'n el color a «Traç»; el quadre ratllat de «Traç» li treu la línia.'
+      : 'Per pintar cada costat, posa les cantonades del rectangle rectes.';
+    for (const b of $$('.sides-actions button', propsEl)) b.disabled = !sides;
+    $('#sides-reset').disabled = !sides || !el.sideStrokes;
+    if (!sides) { sidesMap.innerHTML = ''; return; }
+    const VW = 160, VH = 110, PAD = 12;
+    const s = Math.min((VW - PAD * 2) / Math.max(el.w, 1), (VH - PAD * 2) / Math.max(el.h, 1));
+    const ox = (VW - el.w * s) / 2, oy = (VH - el.h * s) / 2;
+    const P = (p) => [Math.round((ox + p[0] * s) * 10) / 10, Math.round((oy + p[1] * s) * 10) / 10];
+    const fill = el.fill && el.fill !== 'transparent' ? R.themeColor(el.fill, S.theme) : 'none';
+    let svg = '<path d="M' + sides.map(([a]) => P(a).join(' ')).join('L') + 'Z" fill="' + fill + '" fill-opacity=".35" stroke="none"/>';
+    sides.forEach(([a, b], i) => {
+      const [x1, y1] = P(a), [x2, y2] = P(b);
+      const c = sideColor(el, i);
+      const xy = 'x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"';
+      if (sideSel.has(i)) svg += '<line class="sd-sel" ' + xy + '/>';
+      svg += c === 'transparent'
+        ? '<line class="sd-line sd-none" ' + xy + '/>'
+        : '<line class="sd-line" ' + xy + ' stroke="' + R.themeColor(c, S.theme) + '"/>';
+      svg += '<line class="sd-hit" ' + xy + ' data-side="' + i + '" tabindex="0" role="checkbox" aria-checked="' + sideSel.has(i) + '" aria-label="Costat ' + (i + 1) + '"><title>Costat ' + (i + 1) + '</title></line>';
+    });
+    sidesMap.innerHTML = svg;
+  }
+  function toggleSide(i) {
+    if (sideSel.has(i)) sideSel.delete(i); else sideSel.add(i);
+    updateProps();
+    requestRender();
+    const again = $('[data-side="' + i + '"]', sidesMap);
+    if (again) again.focus({ preventScroll: true });
+  }
+  sidesMap.addEventListener('click', (e) => {
+    const h = e.target.closest('[data-side]');
+    if (h) toggleSide(+h.dataset.side);
+  });
+  sidesMap.addEventListener('keydown', (e) => {
+    const h = e.target.closest('[data-side]');
+    if (h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleSide(+h.dataset.side); }
+  });
+  $('#sides-all').addEventListener('click', () => {
+    const el = sideTarget();
+    if (!el) return;
+    for (let i = 0; i < sideCount(el); i++) sideSel.add(i);
+    updateProps(); requestRender();
+  });
+  $('#sides-none').addEventListener('click', () => { sideSel.clear(); updateProps(); requestRender(); });
+  $('#sides-reset').addEventListener('click', () => {
+    const el = sideTarget();
+    if (!el || !el.sideStrokes) return;
+    delete el.sideStrokes;
+    bump(el);
+    commit();
+    updateProps();
+  });
+
+  /** Al llenç, els costats triats es remarquen. */
+  function drawSideHighlights(th) {
+    const el = sideSel.size ? sideTarget() : null;
+    if (!el || el.id !== sideSelFor) return;
+    const sides = R.shapeSides(el);
+    if (!sides) return;
+    const [cx, cy] = R.elCenter(el);
+    const a = el.angle || 0, cs = Math.cos(a), sn = Math.sin(a);
+    const W2S = (p) => {
+      const x = el.x + p[0], y = el.y + p[1];
+      return toScreen(cx + (x - cx) * cs - (y - cy) * sn, cy + (x - cx) * sn + (y - cy) * cs);
+    };
+    ctx.save();
+    ctx.strokeStyle = th.accent;
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.45;
+    for (const i of sideSel) {
+      if (!sides[i]) continue;
+      const [p, q] = sides[i].map(W2S);
+      ctx.beginPath();
+      ctx.moveTo(p[0], p[1]);
+      ctx.lineTo(q[0], q[1]);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /* =========================================================
+   * Versió i novetats
+   * ========================================================= */
+  function renderChangelog() {
+    const box = $('#changelog');
+    if (box.childElementCount) return;
+    const list = (window.PissarraVersion && window.PissarraVersion.changes) || [];
+    for (const c of list) {
+      const h = document.createElement('h4');
+      h.textContent = 'Versió ' + c.v;
+      if (c.v === VERSION) { const t = document.createElement('span'); t.textContent = 'actual'; h.appendChild(t); }
+      const ul = document.createElement('ul');
+      for (const it of c.items) { const li = document.createElement('li'); li.textContent = it; ul.appendChild(li); }
+      box.append(h, ul);
+    }
+  }
+  function openHelp(news) {
+    closeMenu();
+    renderChangelog();
+    const det = $('#whats-new');
+    det.open = !!news;
+    $('#help-dialog').showModal();
+    if (news) det.scrollIntoView({ block: 'nearest' });
+  }
+  function initVersion() {
+    $('#help-version').textContent = VERSION;
+    $('#menu-version').textContent = VERSION;
+    let prev = null;
+    try { prev = localStorage.getItem('pissarra:version'); localStorage.setItem('pissarra:version', VERSION); } catch (_) { /* res */ }
+    // Avís d'actualització (no la primera vegada que s'obre)
+    if (prev && cmpVersion(VERSION, prev) > 0) {
+      setTimeout(() => toast('Pissarra s\'ha actualitzat a la versió ' + VERSION + '. Les novetats són al menú i a l\'Ajuda (?).', 6000), 600);
+    }
+  }
+
+  /* =========================================================
+   * Fusionar siluetes (unió, resta, intersecció, exclusió)
+   * ========================================================= */
+  const PC = window.polygonClipping;
+  const mergeable = (el) => SHAPES.has(el.type) || el.type === 'path' || (el.type === 'freedraw' && !!R.freedrawLoop(el));
+  /** Contorn de l'element en coordenades del món, com a multipolígon (amb el gir aplicat). */
+  function elPolygon(el) {
+    const [cx, cy] = R.elCenter(el);
+    const a = el.angle || 0;
+    const cs = Math.cos(a), sn = Math.sin(a);
+    const rot = (x, y) => (a ? [cx + (x - cx) * cs - (y - cy) * sn, cy + (x - cx) * sn + (y - cy) * cs] : [x, y]);
+    const x0 = el.x, y0 = el.y, w = el.w, h = el.h;
+    let ring = [];
+    if (el.type === 'rectangle') {
+      const rad = el.roundness === 'round' ? Math.min(32, Math.min(w, h) * 0.25) : 0;
+      if (!rad) ring = [[0, 0], [w, 0], [w, h], [0, h]];
+      else {
+        const corner = (ccx, ccy, a0) => { for (let i = 0; i <= 8; i++) { const t = a0 + (i / 8) * (Math.PI / 2); ring.push([ccx + Math.cos(t) * rad, ccy + Math.sin(t) * rad]); } };
+        corner(w - rad, rad, -Math.PI / 2);
+        corner(w - rad, h - rad, 0);
+        corner(rad, h - rad, Math.PI / 2);
+        corner(rad, rad, Math.PI);
+      }
+    } else if (el.type === 'ellipse') {
+      for (let i = 0; i < 96; i++) { const t = (i / 96) * TAU; ring.push([w / 2 + Math.cos(t) * w / 2, h / 2 + Math.sin(t) * h / 2]); }
+    } else if (el.type === 'diamond') {
+      ring = [[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]];
+    } else if (el.type === 'polygon') {
+      ring = R.polygonPoints(el).map((p) => p.slice());
+    } else if (el.type === 'freedraw') {
+      return [[R.freedrawLoop(el).map((p) => [x0 + p[0], y0 + p[1]])]];
+    } else if (el.type === 'path') {
+      return (el.polys || []).map((poly) => poly.map((rg) => rg.map((p) => rot(x0 + p[0] * w, y0 + p[1] * h))));
+    }
+    return [[ring.map((p) => rot(x0 + p[0], y0 + p[1]))]];
+  }
+  /** Els arcs que apunten a algun dels elements eliminats passen a apuntar al nou. */
+  function rebindTo(removed, newId) {
+    for (const el of S.elements) {
+      for (const k of ['startBinding', 'endBinding']) {
+        if (el[k] && removed.has(el[k].elementId)) el[k] = Object.assign({}, el[k], { elementId: newId });
+      }
+    }
+  }
+  /** Grups que tenen en comú tots els elements (perquè el resultat continuï dins del grup). */
+  function commonGroups(els) {
+    let g = els[0].groupIds || [];
+    for (const el of els) g = g.filter((id) => (el.groupIds || []).includes(id));
+    return g.slice();
+  }
+  /** Substitueix els elements pel nou, a la posició de l'índex indicat. */
+  function replaceElements(old, el, atIndex) {
+    const ids = new Set(old.map((o) => o.id));
+    let idx = 0;
+    for (let i = 0; i < atIndex; i++) if (!ids.has(S.elements[i].id)) idx++;
+    S.elements = S.elements.filter((o) => !ids.has(o.id));
+    S.elements.splice(idx, 0, el);
+    rebindTo(ids, el.id);
+  }
+
+  function mergeSelected(op) {
+    if (editing) commitText();
+    if (!PC) { toast('No s\'ha pogut carregar la biblioteca per fusionar formes'); return; }
+    const selIds = S.selected;
+    const sel = S.elements.filter((el) => selIds.has(el.id)); // de sota a sobre
+    const ok = sel.filter(mergeable);
+    if (ok.length < 2) {
+      toast('Per fusionar cal seleccionar dues formes o més: rectangles, el·lipses, rombes, formes fusionades o traços de llapis tancats.', 5000);
+      return;
+    }
+    const geoms = ok.map(elPolygon);
+    let res;
+    try {
+      if (op === 'union') res = PC.union(...geoms);
+      else if (op === 'intersect') res = PC.intersection(...geoms);
+      else if (op === 'exclude') res = PC.xor(...geoms);
+      else res = PC.difference(geoms[0], ...geoms.slice(1));
+    } catch (err) {
+      toast('No s\'han pogut fusionar aquestes formes');
+      return;
+    }
+    let bx1 = Infinity, by1 = Infinity, bx2 = -Infinity, by2 = -Infinity;
+    for (const poly of res || []) for (const ring of poly) for (const p of ring) {
+      bx1 = Math.min(bx1, p[0]); by1 = Math.min(by1, p[1]); bx2 = Math.max(bx2, p[0]); by2 = Math.max(by2, p[1]);
+    }
+    const bw = bx2 - bx1, bh = by2 - by1;
+    if (!res || !res.length || !(bw > 0.5) || !(bh > 0.5)) {
+      toast(op === 'intersect' ? 'Les formes no es toquen: la intersecció és buida' : 'El resultat és buit: no queda cap forma');
+      return;
+    }
+    const polys = res.map((poly) => poly.map((ring) => {
+      const r = ring.slice();
+      const f = r[0], l = r[r.length - 1];
+      if (r.length > 1 && f[0] === l[0] && f[1] === l[1]) r.pop();
+      return r.map((p) => [Math.round(((p[0] - bx1) / bw) * 1e5) / 1e5, Math.round(((p[1] - by1) / bh) * 1e5) / 1e5]);
+    }));
+    // L'estil és el de la forma de més avall (la base, a la resta)
+    const base = ok[0];
+    const el = newElement('path', round2(bx1), round2(by1), { w: round2(bw), h: round2(bh), polys });
+    el.stroke = base.stroke;
+    el.fill = base.fill;
+    el.fillStyle = base.fillStyle || 'solid';
+    el.strokeWidth = base.strokeWidth || 1;
+    el.strokeStyle = base.type === 'freedraw' ? 'solid' : base.strokeStyle || 'solid';
+    el.roughness = base.type === 'freedraw' ? 0 : base.roughness == null ? 1 : base.roughness;
+    el.opacity = base.opacity == null ? 100 : base.opacity;
+    if (base.shadow) el.shadow = base.shadow; else delete el.shadow;
+    if (base.link) el.link = base.link;
+    el.groupIds = commonGroups(ok);
+    el.angle = 0;
+    replaceElements(ok, el, S.elements.indexOf(base));
+    setSelection([el.id]);
+    commit();
+    const left = sel.length - ok.length;
+    const names = { union: 'Formes unides', subtract: 'Forma restada', intersect: 'Intersecció feta', exclude: 'Part comuna exclosa' };
+    toast(names[op] + (left ? ' · ' + left + (left === 1 ? ' element no es podia fusionar i s\'ha deixat igual' : ' elements no es podien fusionar i s\'han deixat igual') : ''), left ? 4500 : 2200);
+  }
+
+  /* =========================================================
+   * Convertir la selecció en una imatge
+   * ========================================================= */
+  async function rasterizeSelected() {
+    if (editing) commitText();
+    const sel = withFrameChildren(S.elements.filter((el) => S.selected.has(el.id))).filter((el) => el.type !== 'frame');
+    if (!sel.length) { toast('Selecciona el que vulguis convertir en imatge'); return; }
+    await R.preloadImages(sel, files);
+    const PAD = 2;
+    const fr = R.exportFrame(sel, PAD);
+    // Es pinta amb els colors del tema clar; en tema fosc la imatge s'adapta com la resta d'elements
+    const scale = Math.min(2, 4096 / Math.max(fr.w, fr.h, 1));
+    const c = R.renderToCanvas(sel, { theme: 'light', bg: false, scale, files, pad: PAD });
+    let url;
+    try { url = c.toDataURL('image/png'); } catch (_) { toast('No s\'ha pogut crear la imatge'); return; }
+    const fid = 'img_' + uid();
+    files[fid] = url;
+    const el = newElement('image', round2(fr.b.x - fr.pad), round2(fr.b.y - fr.pad), { w: fr.w, h: fr.h, fileId: fid, themed: true });
+    el.groupIds = commonGroups(sel);
+    const top = Math.max(...sel.map((s) => S.elements.indexOf(s)));
+    replaceElements(sel, el, top + 1);
+    setSelection([el.id]);
+    commit();
+    toast(sel.length === 1 ? 'L\'element s\'ha convertit en imatge' : 'Els ' + sel.length + ' elements s\'han convertit en una imatge');
+  }
 
   /* =========================================================
    * Marcs (diapositives)
@@ -4014,6 +5155,7 @@
     S.zen = !S.zen;
     applyZen();
     updateUI();
+    updateProps();
     saveSoon();
     toast(S.zen ? 'Mode zen: Alt+Z per sortir-ne' : 'Mode zen desactivat');
     requestRender();
@@ -4065,6 +5207,19 @@
     const hasFill = el.fill && el.fill !== 'transparent' && FILLED.has(el.type);
     const color = R.themeColor(hasFill ? el.fill : el.stroke !== 'transparent' ? el.stroke : el.fill, S.theme) || '#888';
     c.globalAlpha = Math.max(0.25, (el.opacity == null ? 100 : el.opacity) / 100);
+    if (el.type === 'freedraw' && hasFill) {
+      const loop = R.freedrawLoop(el);
+      if (loop) {
+        c.beginPath();
+        loop.forEach((p, i) => { const x = (el.x + p[0] - m.ox) * s, y = (el.y + p[1] - m.oy) * s; if (i) c.lineTo(x, y); else c.moveTo(x, y); });
+        c.closePath();
+        c.fillStyle = color;
+        const ga = c.globalAlpha;
+        c.globalAlpha = ga * 0.75;
+        c.fill();
+        c.globalAlpha = ga;
+      }
+    }
     if (LINEAR.has(el.type) || el.type === 'freedraw') {
       const pts = el.type === 'freedraw' ? el.points : R.linearSamples(el);
       c.beginPath();
@@ -4084,7 +5239,15 @@
     if (el.angle) c.rotate(el.angle);
     c.beginPath();
     if (el.type === 'ellipse') c.ellipse(0, 0, w / 2, h / 2, 0, 0, TAU);
-    else if (el.type === 'diamond') { c.moveTo(0, -h / 2); c.lineTo(w / 2, 0); c.lineTo(0, h / 2); c.lineTo(-w / 2, 0); c.closePath(); }
+    else if (el.type === 'polygon') {
+      R.polygonPoints(el).forEach((p, i) => { const x = p[0] * s - w / 2, y = p[1] * s - h / 2; if (i) c.lineTo(x, y); else c.moveTo(x, y); });
+      c.closePath();
+    } else if (el.type === 'path') {
+      for (const rg of R.pathRings(el)) {
+        rg.forEach((p, i) => { const x = p[0] * s - w / 2, y = p[1] * s - h / 2; if (i) c.lineTo(x, y); else c.moveTo(x, y); });
+        c.closePath();
+      }
+    } else if (el.type === 'diamond') { c.moveTo(0, -h / 2); c.lineTo(w / 2, 0); c.lineTo(0, h / 2); c.lineTo(-w / 2, 0); c.closePath(); }
     else c.rect(-w / 2, -h / 2, w, h);
     if (el.type === 'note') {
       c.fillStyle = R.themeColor(el.fill || R.NOTE_FILL, S.theme);
@@ -4098,7 +5261,7 @@
       c.globalAlpha *= 0.55;
       c.fill();
     } else {
-      if (hasFill) { c.fillStyle = color; c.globalAlpha *= 0.75; c.fill(); c.globalAlpha /= 0.75; }
+      if (hasFill) { c.fillStyle = color; c.globalAlpha *= 0.75; c.fill('evenodd'); c.globalAlpha /= 0.75; }
       if (el.stroke !== 'transparent') {
         c.strokeStyle = R.themeColor(el.stroke, S.theme);
         c.lineWidth = 1;
@@ -4269,11 +5432,15 @@
     const shNow = sel.every((el) => (el.shadow || 0) === (sel[0].shadow || 0)) ? sel[0].shadow || 0 : -1;
     items.push({ row: 'Ombra', values: [0, 1, 2], current: shNow });
     if (units.length > 1) items.push({ row: 'Alinea', buttons: ['align-left', 'align-center', 'align-right', 'align-top', 'align-middle', 'align-bottom'] });
+    if (units.length > 1) items.push({ row: units.length > 2 ? 'Distribueix · Ajunta' : 'Ajunta', buttons: (units.length > 2 ? ['distribute-h', 'distribute-v'] : []).concat(['pack-h', 'pack-v', 'pack-shape-h', 'pack-shape-v']) });
+    if (sel.filter(mergeable).length > 1) items.push({ row: 'Fusiona', buttons: ['merge-union', 'merge-subtract', 'merge-intersect', 'merge-exclude'] });
     items.push(
       { id: 'flip-h', label: 'Inverteix horitzontalment', kbd: 'Maj+H', icon: iconOf('#props [data-action="flip-h"]') },
       { id: 'flip-v', label: 'Inverteix verticalment', kbd: 'Maj+V', icon: iconOf('#props [data-action="flip-v"]') },
       { id: 'fit-sel', label: 'Ajusta a la pantalla', icon: iconOf('#menu [data-action="fit"]') },
       '-',
+      { id: 'rasterize', label: 'Converteix en imatge', icon: iconOf('#props [data-action="rasterize"]') },
+      { id: 'lib-add', label: 'Afegeix a la llibreria…', icon: iconOf('#props [data-action="lib-add"]') },
       { id: 'duplicate', label: 'Duplica', kbd: 'Ctrl+D', icon: iconOf('#props [data-action="duplicate"]') },
       { id: 'delete', label: 'Elimina', kbd: 'Supr', icon: iconOf('#props [data-action="delete"]'), danger: true },
     );
@@ -4549,12 +5716,51 @@
   window.addEventListener('blur', closeCtxMenu);
   canvas.addEventListener('wheel', closeCtxMenu, { passive: true });
 
-  function pasteElements(list, fileMap) {
+  /** Escala uniforme d'un element al voltant del punt (ox, oy); el gruix del traç no canvia. */
+  function scaleElement(el, s, ox, oy) {
+    const map = (x, y) => [ox + (x - ox) * s, oy + (y - oy) * s];
+    if (LINEAR.has(el.type) || el.type === 'freedraw') {
+      [el.x, el.y] = map(el.x, el.y);
+      el.points = el.points.map((p) => [round2(p[0] * s), round2(p[1] * s)]);
+    } else {
+      const [ncx, ncy] = map(el.x + el.w / 2, el.y + el.h / 2);
+      if (el.type === 'text') {
+        el.fontSize = clamp(round2(el.fontSize * s), 4, 1000);
+        measureTextEl(el);
+      } else {
+        el.w *= s;
+        el.h *= s;
+        if (el.type === 'note') el.fontSize = clamp(round2(el.fontSize * s), 4, 1000);
+      }
+      el.x = ncx - el.w / 2;
+      el.y = ncy - el.h / 2;
+    }
+    bump(el);
+  }
+
+  /**
+   * Enganxa elements. Amb srcZoom (venen d'una altra pissarra), s'escalen perquè a la pantalla
+   * es vegin de la mateixa mida que a l'origen, tenint en compte el zoom d'aquí; i si no hi
+   * caben, es redueixen fins que hi caben.
+   */
+  function pasteElements(list, fileMap, srcZoom) {
     Object.assign(files, sanitizeFiles(fileMap));
     const els = list.filter(isValidElement).map(normalizeElement);
     if (!els.length) return;
     S.editingGroup = null;
     remapGroups(els, false);
+    if (srcZoom) {
+      const b0 = R.sceneBounds(els);
+      const z = S.view.zoom;
+      let s = srcZoom / z;
+      const fit = Math.min((W * 0.9) / Math.max(b0.w * s * z, 1), (H * 0.8) / Math.max(b0.h * s * z, 1));
+      if (fit < 1) s *= fit;
+      s = clamp(s, 0.02, 50);
+      if (Math.abs(s - 1) > 0.01) {
+        const ox = b0.x + b0.w / 2, oy = b0.y + b0.h / 2;
+        for (const el of els) scaleElement(el, s, ox, oy);
+      }
+    }
     const b = R.sceneBounds(els);
     const [px, py] = pastePoint();
     const dx = snapV(px - (b.x + b.w / 2)), dy = snapV(py - (b.y + b.h / 2));
@@ -4571,6 +5777,7 @@
     setTool('selection');
     setSelection(els.map((e) => e.id));
     commit();
+    return els.length;
   }
 
   /* =========================================================
@@ -4636,10 +5843,18 @@
   app.addEventListener('dragover', (e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; });
   app.addEventListener('drop', (e) => {
     e.preventDefault();
-    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    const dt = e.dataTransfer;
+    const libId = dt && Array.from(dt.types || []).includes('application/x-pissarra-lib') ? dt.getData('application/x-pissarra-lib') : '';
+    if (libId) {
+      if (libEl.contains(e.target)) return;
+      insertLibraryItem(libItem(libId), toWorld(...evPos(e)));
+      return;
+    }
+    const f = dt && dt.files && dt.files[0];
     if (!f) return;
     const p = toWorld(...evPos(e));
     if (f.type.indexOf('image/') === 0) insertImageFile(f, p);
+    else if (/\.(pissarralib|excalidrawlib)$/i.test(f.name)) importLibraryFile(f);
     else if (/\.(json|pissarra|excalidraw)$/i.test(f.name) || f.type === 'application/json') loadFromFile(f);
     else toast('Format de fitxer no compatible');
   });
@@ -4691,7 +5906,7 @@
     if (editing) commitText();
     name = cleanFileName(name) || 'pissarra-' + stamp();
     const data = {
-      type: 'pissarra', version: 1, source: 'Pissarra',
+      type: 'pissarra', version: 1, source: 'Pissarra', app: VERSION,
       elements: serialize(S.elements), files: sceneFiles(),
       appState: { background: S.background, bgImage: S.bgImage },
     };
@@ -4784,6 +5999,7 @@
     $('#share-local-note').hidden = location.protocol !== 'file:';
     $('#share-native').hidden = !navigator.share;
     resetShare();
+    $('#save-new-note').hidden = !pendingNew;
     saveName.value = S.fileName || 'pissarra-' + stamp();
     syncSaveName();
     dlgSave.showModal();
@@ -4810,9 +6026,16 @@
   function saveFromDialog() {
     const name = cleanFileName(saveName.value);
     if (!name) { syncSaveName(); saveName.focus(); return; }
+    const thenNew = pendingNew;
+    pendingNew = false;
     dlgSave.close();
     saveToFile(name);
+    if (thenNew) setTimeout(() => { newBoard(); toast('S\'ha desat «' + name + '.json» i has començat una pissarra nova', 4000); }, 300);
   }
+  // Si es tanca «Desa a…» sense desar el fitxer, no es comença la pissarra nova
+  dlgSave.addEventListener('close', () => {
+    if (pendingNew) { pendingNew = false; toast('No s\'ha desat: continues a la pissarra actual'); }
+  });
   saveName.addEventListener('input', syncSaveName);
   saveName.addEventListener('keydown', (e) => {
     // Retorn desa (el formulari del diàleg, si no, el tancaria sense desar)
@@ -4828,7 +6051,7 @@
     try {
       const withImages = shareImages.checked;
       const code = await encodeScene({
-        type: 'pissarra', version: 1,
+        type: 'pissarra', version: 1, app: VERSION,
         elements: serialize(S.elements),
         files: withImages ? sceneFiles() : {},
         appState: { background: S.background, bgImage: withImages ? S.bgImage : null },
@@ -4905,7 +6128,8 @@
       commit();
       fitToContent();
       setFileName(null);
-      toast('S\'ha obert el dibuix compartit');
+      const vnote = newerVersionNote(d.app, d.elements.length - els.length);
+      toast('S\'ha obert el dibuix compartit' + (vnote ? '. ' + vnote : ''), vnote ? 7000 : undefined);
     } catch (err) {
       toast('No s\'ha pogut obrir l\'enllaç: pot ser que estigui incomplet o que el navegador no sigui compatible.', 5000);
     } finally {
@@ -4932,12 +6156,14 @@
       let res;
       if (d && d.type === 'pissarra') {
         res = {
+          app: d.app,
           elements: d.elements || [], files: d.files || {},
           background: validBg(d.appState && d.appState.background),
           bgImage: d.appState && d.appState.bgImage,
         };
       }
       else if (d && d.type === 'excalidraw') res = fromExcalidraw(d);
+      else if (d && (d.type === 'pissarra-library' || d.type === 'excalidrawlib')) { await importLibraryFile(file); return; }
       else throw new Error('format');
       if (editing) commitText();
       Object.assign(files, sanitizeFiles(res.files));
@@ -4948,7 +6174,8 @@
       commit();
       fitToContent();
       setFileName(String(file.name || '').replace(/\.(json|pissarra|excalidraw)$/i, ''));
-      toast('S\'ha obert «' + file.name + '»');
+      const vnote = newerVersionNote(res.app, (res.elements || []).length - S.elements.length);
+      toast('S\'ha obert «' + file.name + '»' + (vnote ? '. ' + vnote : ''), vnote ? 7000 : undefined);
     } catch (err) {
       toast('No s\'ha pogut obrir el fitxer: el format no es reconeix');
     }
@@ -5174,6 +6401,7 @@
     updateDocTitle();
     applyToolbarPos();
     applyZen();
+    initVersion();
     S.elements = S.elements.map(normalizeElement);
     applyTheme();
     resize();

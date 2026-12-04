@@ -35,6 +35,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
         <div id="menu" class="island menu" role="menu" hidden>
+          <button type="button" role="menuitem" data-action="new-board">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5M12 11.5v6M9 14.5h6"/></svg>
+            <span>Nova pissarra</span>
+          </button>
           <button type="button" role="menuitem" data-action="open">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>
             <span>Obre…</span><kbd>Ctrl+O</kbd>
@@ -159,6 +163,9 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.8-2.4 2.3-2.4 3.8M12 17h.01"/></svg>
             <span>Ajuda i dreceres</span><kbd>?</kbd>
           </button>
+          <button type="button" role="menuitem" class="menu-version" data-action="whats-new" title="Novetats d'aquesta versió">
+            <span>Pissarra <b id="menu-version">–</b></span><span class="menu-version-link">Novetats</span>
+          </button>
         </div>
       </div>
 
@@ -181,6 +188,10 @@
         <button type="button" class="tool-btn" data-tool="diamond" aria-pressed="false" title="Rombe — D o 3">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"/></svg>
           <span class="kbd">3</span>
+        </button>
+        <button type="button" class="tool-btn" data-tool="polygon" aria-pressed="false" title="Polígon (tria les cares al panell) — K">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.0 3.8L20.4 9.9L17.2 19.7L6.8 19.7L3.6 9.9Z"/></svg>
+          <span class="kbd">K</span>
         </button>
         <button type="button" class="tool-btn" data-tool="ellipse" aria-pressed="false" title="El·lipse — O o 4">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/></svg>
@@ -230,6 +241,9 @@
       </nav>
 
       <div class="top-right">
+        <button id="lib-btn" class="island icon-btn" type="button" title="Llibreria — Maj+L" aria-pressed="false" aria-controls="library">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5A1.5 1.5 0 0 1 6 4h4.5v16H6a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M10.5 4H18a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 18 20h-7.5"/><path d="M13.5 8.5h3M13.5 12h3"/></svg>
+        </button>
         <button id="theme-btn" class="island icon-btn" type="button" data-action="theme" title="Canvia a tema clar">
           <svg class="ic-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
           <svg class="ic-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
@@ -250,6 +264,50 @@
         </div>
         <p class="prop-note">Fes clic o arrossega sobre els elements. Amb <kbd>Alt</kbd>+clic agafes un color.</p>
       </section>
+      <section class="prop" data-prop="size">
+        <h3>Mida</h3>
+        <div class="size-row">
+          <label class="size-field" title="Amplada (en píxels al 100 % de zoom)">
+            <span>Amplada</span>
+            <input type="number" id="size-w" min="1" max="100000" step="1" inputmode="decimal">
+          </label>
+          <button type="button" class="icon-btn size-lock" id="size-lock" aria-pressed="false" title="Mantén les proporcions">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 14.5l5-5"/><path d="M11 6.5l1.5-1.5a3.5 3.5 0 0 1 5 5L16 11.5M13 17.5l-1.5 1.5a3.5 3.5 0 0 1-5-5L8 12.5"/></svg>
+          </button>
+          <label class="size-field" title="Alçada (en píxels al 100 % de zoom)">
+            <span>Alçada</span>
+            <input type="number" id="size-h" min="1" max="100000" step="1" inputmode="decimal">
+          </label>
+        </div>
+      </section>
+
+      <section class="prop" data-prop="sides">
+        <h3>Cares del polígon</h3>
+        <div class="sides-row">
+          <div class="seg" data-key="sides">
+          <button type="button" data-value="3" title="Triangle — 3 cares"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.0 4.3L19.1 16.6L4.9 16.6Z"/></svg></button>
+          <button type="button" data-value="4" title="Quadrat — 4 cares"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 6.7L17.8 18.3L6.2 18.3L6.2 6.7Z"/></svg></button>
+          <button type="button" data-value="5" title="Pentàgon — 5 cares"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.0 4.3L19.8 10.0L16.8 19.1L7.2 19.1L4.2 10.0Z"/></svg></button>
+          <button type="button" data-value="6" title="Hexàgon — 6 cares"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.1 5.4L20.2 12.5L16.1 19.6L7.9 19.6L3.8 12.5L7.9 5.4Z"/></svg></button>
+          <button type="button" data-value="8" title="Octàgon — 8 cares"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.1 4.9L19.6 9.4L19.6 15.6L15.1 20.1L8.9 20.1L4.4 15.6L4.4 9.4L8.9 4.9Z"/></svg></button>
+          </div>
+          <label class="sides-custom" title="Nombre de cares, de 3 a 24">
+            <input type="number" id="sides-input" min="3" max="24" step="1" inputmode="numeric" aria-label="Nombre de cares del polígon">
+          </label>
+        </div>
+      </section>
+
+      <section class="prop" data-prop="sideStrokes">
+        <h3>Costats</h3>
+        <svg id="sides-map" class="sides-map" viewBox="0 0 160 110" role="group" aria-label="Costats de la figura: toca'n un o diversos"></svg>
+        <div class="sides-actions">
+          <button type="button" class="mini-btn" id="sides-all">Tots</button>
+          <button type="button" class="mini-btn" id="sides-none">Cap</button>
+          <button type="button" class="mini-btn" id="sides-reset" title="Tots els costats amb el color del traç de la figura">Restableix</button>
+        </div>
+        <p class="prop-note" id="sides-note">Toca un costat (o diversos) i tria'n el color a «Traç»; el quadre ratllat de «Traç» li treu la línia.</p>
+      </section>
+
       <section class="prop" data-prop="stroke">
         <h3>Traç</h3>
         <div class="swatches" data-key="stroke">
@@ -265,6 +323,7 @@
 
       <section class="prop" data-prop="fill">
         <h3>Fons</h3>
+        <p class="prop-note" id="fill-hint" hidden>Al llapis, el fons es veu quan el traç es tanca: l'inici toca el final o el traç es creua.</p>
         <div class="swatches" data-key="fill">
           <button type="button" class="swatch swatch-none" data-value="transparent" title="Sense fons"></button>
           <button type="button" class="swatch" data-value="#ffc9c9" title="Rosa"></button>
@@ -403,6 +462,32 @@
         </div>
       </section>
 
+      <section class="prop" data-prop="distribute">
+        <h3>Distribueix i ajunta</h3>
+        <div class="seg">
+          <button type="button" data-action="distribute-h" title="Distribueix en horitzontal: mateix espai entre els elements (3 o més) — Alt+Maj+H"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v18M20 3v18"/><rect x="9.5" y="7" width="5" height="10" rx="1"/></svg></button>
+          <button type="button" data-action="distribute-v" title="Distribueix en vertical: mateix espai entre els elements (3 o més) — Alt+Maj+V"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18M3 20h18"/><rect x="7" y="9.5" width="10" height="5" rx="1"/></svg></button>
+          <span class="seg-sep" aria-hidden="true"></span>
+          <button type="button" data-action="pack-h" title="Ajunta en horitzontal: un al costat de l'altre, tocant-se"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="6" height="10" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/><rect x="15" y="6" width="6" height="12" rx="1"/></svg></button>
+          <button type="button" data-action="pack-v" title="Ajunta en vertical: un a sota de l'altre, tocant-se"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/><rect x="6" y="15" width="12" height="6" rx="1"/></svg></button>
+        </div>
+        <div class="seg seg-labeled">
+          <span class="seg-label">Ajunta per la forma</span>
+          <button type="button" data-action="pack-shape-h" title="Ajunta per la forma en horitzontal: cada element s'acosta fins que el seu contorn toca el dels altres (encaixen, com els hexàgons d'una bresca)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.0 14.2L9.8 18.0L5.4 18.0L3.2 14.2L5.4 10.4L9.8 10.4Z"/><path d="M18.6 10.4L16.4 14.2L12.0 14.2L9.8 10.4L12.0 6.6L16.4 6.6Z" fill="currentColor" fill-opacity=".3"/></svg></button>
+          <button type="button" data-action="pack-shape-v" title="Ajunta per la forma en vertical: cada element puja fins que el seu contorn toca el dels altres"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.6 9.8L9.8 12.0L6.0 9.8L6.0 5.4L9.8 3.2L13.6 5.4Z"/><path d="M17.4 16.4L13.6 18.6L9.8 16.4L9.8 12.0L13.6 9.8L17.4 12.0Z" fill="currentColor" fill-opacity=".3"/></svg></button>
+        </div>
+      </section>
+
+      <section class="prop" data-prop="merge">
+        <h3>Fusiona</h3>
+        <div class="seg">
+          <button type="button" data-action="merge-union" title="Unió — Ctrl+Alt+U"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h10v6h6v10H10v-6H4z" fill="currentColor" fill-opacity=".35"/><path d="M4 4h10v6h6v10H10v-6H4z"/></svg></button>
+          <button type="button" data-action="merge-subtract" title="Resta la de sobre a la de sota — Ctrl+Alt+S"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h10v6h-4v4H4z" fill="currentColor" fill-opacity=".35"/><path d="M4 4h10v10H4zM10 10h10v10H10z"/></svg></button>
+          <button type="button" data-action="merge-intersect" title="Intersecció — Ctrl+Alt+I"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 10h4v4h-4z" fill="currentColor" fill-opacity=".55"/><path d="M4 4h10v10H4zM10 10h10v10H10z"/></svg></button>
+          <button type="button" data-action="merge-exclude" title="Exclou la part comuna — Ctrl+Alt+X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h10v6h-4v4H4zM14 10h6v10H10v-6h4z" fill="currentColor" fill-opacity=".35"/><path d="M4 4h10v10H4zM10 10h10v10H10z"/></svg></button>
+        </div>
+      </section>
+
       <section class="prop" data-prop="actions">
         <h3>Accions</h3>
         <div class="seg">
@@ -410,11 +495,38 @@
           <button type="button" data-action="ungroup" title="Desagrupa — Ctrl+Maj+G"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7V4.5a1 1 0 0 1 1-1H7M17 3.5h2.5a1 1 0 0 1 1 1V7M20.5 17v2.5a1 1 0 0 1-1 1H17M7 20.5H4.5a1 1 0 0 1-1-1V17" stroke-dasharray="2 2.5"/><rect x="6" y="6" width="6" height="5" rx="1"/><rect x="12" y="13" width="6" height="5" rx="1"/></svg></button>
           <button type="button" data-action="link" title="Enllaç — Ctrl+K"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg></button>
           <button type="button" data-action="export-selection" title="Exporta com a imatge — Ctrl+Maj+E · Copia com a PNG — Alt+Maj+C"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 3.5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10"/><path d="M4 16l4.5-4.5 4 4 2-2L20 18"/><path d="M17.5 2.5v6M14.8 5.8l2.7 2.7 2.7-2.7"/></svg></button>
+          <button type="button" data-action="rasterize" title="Converteix en imatge"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 15.5l4.5-4.5 4 4 2.5-2.5 6 6"/><circle cx="15.5" cy="9" r="1.6"/></svg></button>
+          <button type="button" data-action="lib-add" title="Afegeix a la llibreria"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5A1.5 1.5 0 0 1 6 4h12a1.5 1.5 0 0 1 1.5 1.5v6"/><path d="M4.5 5.5v13A1.5 1.5 0 0 0 6 20h6"/><path d="M9 4v16"/><path d="M18 15v6M15 18h6"/></svg></button>
           <button type="button" data-action="duplicate" title="Duplica — Ctrl+D"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
           <button type="button" data-action="delete" title="Elimina — Supr" class="danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>
         </div>
       </section>
     </aside>
+
+    <!-- Llibreria d'elements personalitzats -->
+    <aside id="library" class="island library" aria-labelledby="lib-title" hidden>
+      <div class="lib-head">
+        <h2 id="lib-title">Llibreria <span id="lib-count"></span></h2>
+        <button type="button" class="icon-btn" id="lib-import" title="Importa un element o una llibreria (.pissarralib, .excalidrawlib)" aria-label="Importa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg></button>
+        <button type="button" class="icon-btn" id="lib-export" title="Exporta tota la llibreria" aria-label="Exporta tota la llibreria"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14"/></svg></button>
+        <button type="button" class="icon-btn" id="lib-close" title="Tanca — Maj+L" aria-label="Tanca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <button type="button" class="btn primary lib-add" id="lib-add">Afegeix la selecció</button>
+      <input type="search" id="lib-search" class="lib-search" placeholder="Cerca pel nom…" aria-label="Cerca a la llibreria" autocomplete="off" spellcheck="false">
+      <p id="lib-empty" class="lib-empty">Encara no hi ha res. Selecciona uns quants elements i prem «Afegeix la selecció» per tenir-los sempre a mà, en qualsevol pissarra.</p>
+      <p id="lib-noresults" class="lib-empty" hidden>Cap element té aquest nom.</p>
+      <div id="lib-grid" class="lib-grid"></div>
+      <p class="lib-tip">Clica un element per inserir-lo al centre, o arrossega'l on vulguis.</p>
+    </aside>
+    <div id="lib-menu" class="island menu lib-menu" role="menu" hidden>
+      <button type="button" role="menuitem" data-lib="insert"><span>Insereix</span></button>
+      <button type="button" role="menuitem" data-lib="rename"><span>Reanomena…</span></button>
+      <button type="button" role="menuitem" data-lib="export"><span>Exporta…</span></button>
+      <button type="button" role="menuitem" data-lib="delete" class="danger"><span>Treu de la llibreria</span></button>
+    </div>
+
+    <!-- Barra d'accions de la selecció (amb més d'un element seleccionat); els botons es copien del panell -->
+    <div id="action-bar" class="island action-bar" role="toolbar" aria-label="Accions de la selecció" hidden></div>
 
     <!-- Nom d'un marc mentre es reanomena -->
     <input type="text" id="frame-name" class="frame-name" maxlength="80" spellcheck="false" autocomplete="off" aria-label="Nom del marc" hidden>
@@ -532,6 +644,7 @@
         <h2 id="save-title">Desa a…</h2>
         <button class="icon-btn" value="close" title="Tanca" aria-label="Tanca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
+      <p class="save-new-note" id="save-new-note" hidden>Després de desar el fitxer, començarà la pissarra nova. Si tanques aquesta finestra sense desar, et quedes a la pissarra actual.</p>
       <div class="save-options">
         <section class="save-card" aria-labelledby="save-file-title">
           <h3 id="save-file-title">
@@ -576,6 +689,7 @@
     <form method="dialog" class="dlg dlg-wide">
       <div class="dlg-head">
         <h2 id="help-title">Ajuda i dreceres</h2>
+        <span class="app-version">Versió <b id="help-version">–</b></span>
         <button class="icon-btn" value="close" title="Tanca" aria-label="Tanca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <div class="help-grid">
@@ -592,6 +706,7 @@
             <dt>Llapis</dt><dd><kbd>P</kbd> <kbd>7</kbd></dd>
             <dt>Text</dt><dd><kbd>T</kbd> <kbd>8</kbd></dd>
             <dt>Pòsit</dt><dd><kbd>N</kbd></dd>
+            <dt>Polígon</dt><dd><kbd>K</kbd></dd>
             <dt>Marc (diapositiva)</dt><dd><kbd>F</kbd></dd>
             <dt>Imatge</dt><dd><kbd>9</kbd></dd>
             <dt>Goma</dt><dd><kbd>E</kbd> <kbd>0</kbd></dd>
@@ -607,6 +722,9 @@
             <dt>Copia / Retalla / Enganxa</dt><dd><kbd>Ctrl</kbd>+<kbd>C</kbd> <kbd>X</kbd> <kbd>V</kbd></dd>
             <dt>Menú d'accions</dt><dd>Clic dret · toc llarg · <kbd>Maj</kbd>+<kbd>F10</kbd></dd>
             <dt>Minimapa</dt><dd><kbd>M</kbd></dd>
+            <dt>Llibreria</dt><dd><kbd>Maj</kbd>+<kbd>L</kbd></dd>
+            <dt>Distribueix en horitzontal / vertical</dt><dd><kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>H</kbd> · <kbd>V</kbd></dd>
+            <dt>Fusiona: unió · resta · intersecció · exclusió</dt><dd><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>U</kbd> <kbd>S</kbd> <kbd>I</kbd> <kbd>X</kbd></dd>
             <dt>Mode zen</dt><dd><kbd>Alt</kbd>+<kbd>Z</kbd></dd>
             <dt>Presenta</dt><dd><kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>P</kbd></dd>
             <dt>Afegeix o edita un enllaç</dt><dd><kbd>Ctrl</kbd>+<kbd>K</kbd></dd>
@@ -650,6 +768,10 @@
           </dl>
         </section>
       </div>
+      <details class="whats-new" id="whats-new">
+        <summary>Novetats i versions anteriors</summary>
+        <div id="changelog" class="changelog"></div>
+      </details>
       <p class="help-note">El dibuix es desa automàticament en aquest navegador. Per conservar-lo o compartir-lo, desa'l a un fitxer. També pots obrir fitxers <code>.excalidraw</code> (importació bàsica) i arrossegar-hi imatges.</p>
     </form>
   </dialog>
@@ -672,6 +794,33 @@
     </form>
   </dialog>
 
+  <dialog id="new-dialog" aria-labelledby="new-title">
+    <form method="dialog" class="dlg dlg-small">
+      <h2 id="new-title" class="new-title">Nova pissarra</h2>
+      <p id="new-msg"></p>
+      <div class="dlg-actions new-actions">
+        <button class="btn" value="cancel">Cancel·la</button>
+        <button class="btn danger" value="discard">Comença sense desar</button>
+        <button class="btn primary" value="save" id="new-save">Desa-la primer…</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="prompt-dialog" aria-labelledby="prompt-title">
+    <form method="dialog" class="dlg dlg-small">
+      <h2 id="prompt-title" class="new-title">Nom</h2>
+      <label class="prompt-field">
+        <span id="prompt-label">Nom</span>
+        <span class="prompt-row"><input type="text" id="prompt-input" maxlength="80" spellcheck="false" autocomplete="off"><span id="prompt-suffix" class="save-ext" hidden></span></span>
+      </label>
+      <p id="prompt-hint" class="prompt-hint" hidden></p>
+      <div class="dlg-actions">
+        <button class="btn" value="cancel">Cancel·la</button>
+        <button class="btn primary" value="ok" id="prompt-ok">D'acord</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="confirm-dialog" aria-labelledby="confirm-msg">
     <form method="dialog" class="dlg dlg-small">
       <p id="confirm-msg"></p>
@@ -682,10 +831,13 @@
     </form>
   </dialog>
 
-  <input type="file" id="file-open" accept=".json,.pissarra,.excalidraw,application/json" hidden>
+  <input type="file" id="file-open" accept=".json,.pissarra,.excalidraw,.pissarralib,.excalidrawlib,application/json" hidden>
   <input type="file" id="file-image" accept="image/*" hidden>
   <input type="file" id="file-bg" accept="image/*" hidden>
+  <input type="file" id="file-lib" accept=".pissarralib,.excalidrawlib,.json,application/json" hidden>
 
+  <script src="js/version.js"></script>
+  <script src="js/lib/polygon-clipping.min.js"></script>
   <script src="js/sketch.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/app.js"></script>
