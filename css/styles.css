@@ -1040,6 +1040,21 @@ dialog#confirm-dialog { width: min(380px, calc(100vw - 24px)); }
 .new-actions { flex-wrap: wrap; }
 .save-new-note { margin: 0 0 12px; padding: 8px 12px; border-radius: 9px; background: var(--active-bg); color: var(--active-text); font-size: 13px; line-height: 1.45; }
 .help-note { margin: 16px 0 0; font-size: 12.5px; color: var(--muted); }
+.help-guide-row {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px;
+  margin: 0 0 16px; padding: 10px 10px 10px 14px; border-radius: 10px;
+  background: var(--hover); color: var(--muted); font-size: 13px;
+}
+.help-guide {
+  display: inline-flex; align-items: center; gap: 7px; flex: none;
+  padding: 7px 12px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 13.5px;
+  background: var(--accent); color: #fff;
+}
+:root[data-theme="dark"] .help-guide { color: #16152b; }
+.help-guide:hover { background: var(--accent-strong); }
+.help-guide:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.help-guide svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.help-guide svg.ext { width: 14px; height: 14px; opacity: .85; }
 .dlg-head .app-version { margin-left: auto; margin-right: 8px; padding: 3px 9px; border-radius: 999px; background: var(--hover); color: var(--muted); font-size: 12px; white-space: nowrap; }
 .dlg-head .app-version b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .whats-new { margin-top: 18px; border-top: 1px solid var(--island-border); padding-top: 12px; }

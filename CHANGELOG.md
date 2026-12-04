@@ -2,7 +2,11 @@
 
 Totes les versions de Pissarra, de la més nova a la més antiga. Els números segueixen el [versionat semàntic](https://semver.org/lang/ca/): el segon número canvia quan hi ha funcions noves i el tercer, quan hi ha correccions.
 
-## 1.29.0 (actual)
+## 1.30.0 (actual)
+
+- Guia d'ús completa a la carpeta ajuda/: explica totes les eines i funcions, amb cercador, índex, totes les dreceres (amb les tecles de Windows/Linux o de Mac), versions i preguntes freqüents. S'obre en una pestanya nova des d'«Ajuda i dreceres» i segueix el tema clar o fosc de la pissarra.
+
+## 1.29.0
 
 - Llibreria d'elements personalitzats (Maj+L): afegir-hi la selecció amb un nom (o un d'aleatori), inserir amb un clic o arrossegant, cercar, reanomenar, exportar un element o tota la llibreria (demanant el nom del fitxer) i importar fitxers .pissarralib i .excalidrawlib.
 - Clicar el llenç treu el focus dels camps de text del panell, perquè les dreceres de teclat tornin a funcionar.

@@ -2,7 +2,7 @@
 
 Una pissarra blanca virtual inspirada en [Excalidraw](https://excalidraw.com), per fer esbossos, diagrames i esquemes amb aspecte de dibuix fet a mà.
 
-**Versió actual: 1.29.0** · [Registre de canvis](CHANGELOG.md)
+**Versió actual: 1.30.0** · [Registre de canvis](CHANGELOG.md)
 
 Està feta amb **HTML, CSS i JavaScript purs**: sense frameworks i sense cap pas de compilació. L'única llibreria és [polygon-clipping](https://github.com/mfogel/polygon-clipping) (llicència MIT), inclosa dins del projecte, per fusionar formes; l'única cosa externa, opcional, és una lletra de Google Fonts. Només cal obrir `index.html` al navegador.
 
@@ -127,6 +127,13 @@ Està feta amb **HTML, CSS i JavaScript purs**: sense frameworks i sense cap pas
   - **En un lloc buit**: enganxa (al punt on s'ha obert el menú), selecciona-ho tot, ajusta a la pantalla, desfés, refés, copia el dibuix com a PNG, exporta la imatge i quadrícula.
   - L'exportació des del menú descarrega el fitxer directament, amb el tema actual, l'escala i les opcions de fons de l'última exportació. Es pot recórrer amb les fletxes i es tanca amb `Esc`.
 - Interfície en català, amb finestra d'ajuda i dreceres de teclat.
+- **Guia d'ús** (`ajuda/index.html`): un lloc a part que explica pas a pas tot el que es pot fer. S'obre en una **pestanya nova** amb el botó «Guia completa» de la finestra «Ajuda i dreceres» (`?`). Té:
+  - un **índex** fix al costat (a la tauleta i al mòbil, un calaix que s'obre amb el botó de dalt a l'esquerra) que marca l'apartat on ets;
+  - un **cercador** (`/` per anar-hi) que filtra els apartats i ressalta les paraules, sense tenir en compte els accents; a la taula de dreceres filtra fila per fila;
+  - un esquema numerat de la pantalla, la llista de totes les eines amb la seva icona i tecla, i la taula completa de **dreceres**, que es pot veure amb les tecles de Windows/Linux o de Mac (`⌘`, `⌥`, `⇧`; es detecta sol i es recorda);
+  - la **versió** i el **registre de canvis** (els llegeix de `js/version.js`, així que sempre coincideixen amb la pissarra) i preguntes freqüents.
+  
+  Segueix el tema de la pissarra (clar o fosc, si està desat en aquest navegador; si no, fosc), i el botó del sol / la lluna el canvia només per a la guia. Els dibuixos de la portada es fan amb el mateix generador de traços «a mà» (`js/sketch.js`). Funciona també obrint-la des de `file://`.
 
 ---
 
@@ -255,6 +262,7 @@ Les fletxes i les línies es poden **enganxar** a rectangles, rombes, el·lipses
 ## Versions
 
 - El número de versió (`major.menor.correcció`, [versionat semàntic](https://semver.org/lang/ca/)) es veu a l'**Ajuda** (`?`), al costat del títol, i al final del **menú**, amb un enllaç a les **novetats**. A l'Ajuda, «Novetats i versions anteriors» mostra el registre de canvis complet.
+- La guia d'ús (`ajuda/`) també mostra la versió i el registre de canvis complet.
 - La versió i el registre de canvis són a `js/version.js`; el mateix contingut és a [`CHANGELOG.md`](CHANGELOG.md).
 - Els fitxers desats, els enllaços per compartir i el que es copia al porta-retalls porten la versió amb què s'han fet (camp `app`). Si obres o enganxes alguna cosa feta amb una versió **més nova**, la pissarra t'avisa que l'actualitzis i et diu quants elements no ha pogut carregar (els tipus que encara no coneix es descarten). El que ve de versions més antigues s'obre sense avís.
 - Quan la pissarra s'actualitza, la primera vegada que l'obres apareix un avís amb la versió nova.
@@ -264,6 +272,10 @@ Les fletxes i les línies es poden **enganxar** a rectangles, rombes, el·lipses
 ```
 pissarra/
 ├── index.html        Estructura de la pàgina, icones (SVG en línia) i diàlegs
+├── ajuda/
+│   ├── index.html    Guia d'ús (s'obre des d'«Ajuda i dreceres»)
+│   ├── ajuda.css     Estils de la guia (mateixos colors i temes)
+│   └── ajuda.js      Tema, índex, cercador, tecles de Mac i registre de canvis
 ├── CHANGELOG.md      Registre de canvis de cada versió
 ├── favicon.ico       Icona per als navegadors antics (16, 32 i 48 px)
 ├── manifest.webmanifest  Nom, colors i icones per afegir-la a la pantalla d'inici

@@ -1,7 +1,13 @@
 /* Versió de Pissarra i registre de canvis (es genera juntament amb CHANGELOG.md). */
 window.PissarraVersion = {
-  "version": "1.29.0",
+  "version": "1.30.0",
   "changes": [
+    {
+      "v": "1.30.0",
+      "items": [
+        "Guia d'ús completa a la carpeta ajuda/: explica totes les eines i funcions, amb cercador, índex, totes les dreceres (amb les tecles de Windows/Linux o de Mac), versions i preguntes freqüents. S'obre en una pestanya nova des d'«Ajuda i dreceres» i segueix el tema clar o fosc de la pissarra."
+      ]
+    },
     {
       "v": "1.29.0",
       "items": [
