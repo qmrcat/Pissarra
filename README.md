@@ -2,7 +2,7 @@
 
 Una pissarra blanca virtual inspirada en [Excalidraw](https://excalidraw.com), per fer esbossos, diagrames i esquemes amb aspecte de dibuix fet a mà.
 
-**Versió actual: 1.30.0** · [Registre de canvis](CHANGELOG.md)
+**Versió actual: 1.31.0** · [Registre de canvis](CHANGELOG.md)
 
 Està feta amb **HTML, CSS i JavaScript purs**: sense frameworks i sense cap pas de compilació. L'única llibreria és [polygon-clipping](https://github.com/mfogel/polygon-clipping) (llicència MIT), inclosa dins del projecte, per fusionar formes; l'única cosa externa, opcional, és una lletra de Google Fonts. Només cal obrir `index.html` al navegador.
 
@@ -19,6 +19,11 @@ Està feta amb **HTML, CSS i JavaScript purs**: sense frameworks i sense cap pas
 - Text de diverses línies, amb tres tipus de lletra (a mà, normal i de codi), quatre mides i alineació.
 - **Pòsits** (notes adhesives, `N`): un clic crea un pòsit de 200 × 200 i ja s'hi pot escriure; arrossegant, se'n tria la mida. El text salta de línia sol per ajustar-se a l'amplada i, si no hi cap, el pòsit s'allarga cap avall (no s'encongeix sol: es pot fer més petit amb les nanses fins on hi càpiga el text). Per tornar-lo a editar: doble clic, `Retorn` o «Edita el text» del menú contextual. El color del pòsit és el **Fons** del panell (groc per defecte; no pot ser transparent) i el text fa servir el color del **Traç**, el tipus de lletra, la mida i l'alineació del text. Es poden moure, girar, agrupar, enganxar-hi fletxes, pintar amb el pot i exportar com qualsevol altre element. Un pòsit buit no s'esborra.
 - Imatges: des del botó, arrossegant un fitxer o enganxant-les del porta-retalls.
+- **Bloquejar elements** (`Ctrl+Maj+L`, el botó del cadenat de la secció «Accions» o «Bloqueja» del menú contextual): l'element queda fix i ja no es pot seleccionar (ni amb un clic, ni amb el requadre, ni amb `Ctrl+A`), moure, redimensionar, esborrar (tampoc amb la goma) ni pintar amb el pot. Els clics hi passen a través, així que és útil per a fons i plantilles.
+  - En passar-hi per sobre amb l'eina Selecció es marca amb una línia discontínua i un cadenat; el primer clic a sobre recorda com desbloquejar-lo.
+  - Per desbloquejar: clic dret (o toc llarg) a sobre → «Desbloqueja» (un grup es desbloqueja sencer i queda seleccionat). «Desbloqueja-ho tot» surt al menú contextual del llenç, i `Ctrl+Maj+L` sense res seleccionat també ho desbloqueja tot.
+  - Les fletxes s'hi poden enganxar i el comptagotes en pot agafar el color. En moure un marc, el contingut bloquejat de dins no es mou.
+  - El que s'enganxa o s'insereix des de la llibreria arriba desbloquejat; els elements `locked` dels fitxers de l'Excalidraw es mantenen bloquejats. Bloquejar i desbloquejar es poden desfer.
 - **Enllaços als elements** (com a l'Excalidraw): selecciona un element i prem `Ctrl+K`, el botó d'enllaç de la secció «Accions» del panell o «Afegeix un enllaç…» del menú contextual. N'hi ha prou d'escriure `exemple.cat` (s'hi afegeix `https://`) o una adreça de correu (es converteix en `mailto:`); s'accepten adreces `http`, `https`, `mailto` i `tel`, i qualsevol altra cosa (com `javascript:`) es rebutja. `Retorn` o un clic fora desa, `Esc` cancel·la i deixar-lo buit el treu.
   - Els elements amb enllaç mostren un **botonet** a la cantonada superior dreta: en passar-hi per sobre se'n veu l'adreça i amb un clic (o un toc) s'obre en una pestanya nova.
   - Quan l'element està seleccionat, a sota apareix una barra amb l'adreça (clicable) i els botons per editar-la o treure-la. Al menú contextual també hi ha «Obre l'enllaç», «Edita l'enllaç…» i «Treu l'enllaç».
@@ -226,6 +231,7 @@ A **Desa a… → Enllaç per compartir → Crea l'enllaç** s'obté un enllaç 
 | Copiar la selecció (o tot) com a PNG | `Alt+Maj+C` |
 | Menú contextual | Clic dret · `Maj+F10` · tecla de menú |
 | Afegir o editar un enllaç | `Ctrl+K` |
+| Bloquejar la selecció (sense selecció: desbloquejar-ho tot) | `Ctrl+Maj+L` |
 | Mostrar o amagar el minimapa | `M` |
 | Obrir o tancar la llibreria | `Maj+L` |
 | Marc (diapositiva) | `F` |
@@ -330,7 +336,7 @@ Els dibuixos es desen en JSON:
 }
 ```
 
-Tipus d'element: `rectangle`, `ellipse`, `diamond`, `polygon` (amb `sides`, de 3 a 24), amb `sideStrokes` opcional als polígons, rombes i rectangles (un color, `transparent` o `null` per costat), `line`, `arrow`, `freedraw`, `text`, `note` (pòsit), `image` (amb `themed: true` si ve de «Converteix en imatge»), `path` (forma fusionada: `polys` és una llista de polígons amb forats, en coordenades 0–1 de la caixa de l'element) i `frame` (marc, amb `name`; l'ordre de les diapositives és l'ordre dels marcs a la llista). Qualsevol element pot tenir `"shadow": 1` (ombra suau) o `2` (marcada) i `"link": "https://…"` (enllaç); si no en té, no porta el camp.
+Tipus d'element: `rectangle`, `ellipse`, `diamond`, `polygon` (amb `sides`, de 3 a 24), amb `sideStrokes` opcional als polígons, rombes i rectangles (un color, `transparent` o `null` per costat), `line`, `arrow`, `freedraw`, `text`, `note` (pòsit), `image` (amb `themed: true` si ve de «Converteix en imatge»), `path` (forma fusionada: `polys` és una llista de polígons amb forats, en coordenades 0–1 de la caixa de l'element) i `frame` (marc, amb `name`; l'ordre de les diapositives és l'ordre dels marcs a la llista). Qualsevol element pot tenir `"shadow": 1` (ombra suau) o `2` (marcada) , `"link": "https://…"` (enllaç) i `"locked": true` (bloquejat); si no en té, no porta el camp.
 
 ---
 

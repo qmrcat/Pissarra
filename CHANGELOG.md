@@ -2,7 +2,11 @@
 
 Totes les versions de Pissarra, de la més nova a la més antiga. Els números segueixen el [versionat semàntic](https://semver.org/lang/ca/): el segon número canvia quan hi ha funcions noves i el tercer, quan hi ha correccions.
 
-## 1.30.0 (actual)
+## 1.31.0 (actual)
+
+- Bloquejar elements (Ctrl+Maj+L, «Accions» o menú contextual): queden fixos i no es poden seleccionar, moure, esborrar ni pintar. Es desbloquegen amb clic dret (o toc llarg) a sobre, o tots alhora des del menú contextual del llenç.
+
+## 1.30.0
 
 - Guia d'ús completa a la carpeta ajuda/: explica totes les eines i funcions, amb cercador, índex, totes les dreceres (amb les tecles de Windows/Linux o de Mac), versions i preguntes freqüents. S'obre en una pestanya nova des d'«Ajuda i dreceres» i segueix el tema clar o fosc de la pissarra.
 

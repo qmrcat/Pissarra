@@ -38,6 +38,9 @@
   const randSeed = () => Math.floor(Math.random() * 2147483647);
   const round2 = (v) => Math.round(v * 100) / 100;
   const TAU = Math.PI * 2;
+  let lockHoverId = null; // element bloquejat sota el punter (es mostra el cadenat)
+  let ctxLockedIds = []; // element bloquejat on s'ha obert el menú contextual
+  let lockTipShown = false;
   /** Gira el punt (x, y) un angle a (radians) al voltant de (cx, cy). */
   const rotPt = (x, y, cx, cy, a) => {
     const c = Math.cos(a), s = Math.sin(a), dx = x - cx, dy = y - cy;
@@ -291,6 +294,7 @@
       const u = sanitizeUrl(out.link);
       if (u) out.link = u; else delete out.link;
     }
+    if (out.locked) out.locked = true; else delete out.locked;
     return out;
   }
 
@@ -712,7 +716,8 @@
   function restore(snap) {
     S.elements = JSON.parse(snap);
     const ids = new Set(S.elements.map((e) => e.id));
-    for (const id of Array.from(S.selected)) if (!ids.has(id)) S.selected.delete(id);
+    const lockedIds = new Set(S.elements.filter((e) => e.locked).map((e) => e.id));
+    for (const id of Array.from(S.selected)) if (!ids.has(id) || lockedIds.has(id)) S.selected.delete(id);
     if (S.editingGroup && !S.elements.some((e) => groupsOf(e).includes(S.editingGroup))) S.editingGroup = null;
     saveSoon();
     updateUI();
@@ -830,7 +835,7 @@
     ctx.restore();
     if (pres) drawPresMask(); else drawFrameLabels();
     drawLinkBadges(th);
-    if (!pres) { drawOverlay(th); drawSideHighlights(th); }
+    if (!pres) { drawLockBadge(th); drawOverlay(th); drawSideHighlights(th); }
     syncLinkBar();
     renderMinimap();
     drawLaser();
@@ -1179,14 +1184,20 @@
     }
   }
 
-  function hitTest(wx, wy) {
+  /** Element de sota el punter. Els bloquejats no es poden agafar: només es troben amb onlyLocked. */
+  function hitTest(wx, wy, onlyLocked) {
     const tol = (touchy() ? 12 : 6) / S.view.zoom;
     const lbl = frameLabelAt(...toScreen(wx, wy));
-    if (lbl) return lbl;
+    if (lbl && !lbl.locked === !onlyLocked) return lbl;
     for (let i = S.elements.length - 1; i >= 0; i--) {
-      if (hitElement(S.elements[i], wx, wy, tol)) return S.elements[i];
+      const el = S.elements[i];
+      if (!el.locked === !onlyLocked && hitElement(el, wx, wy, tol)) return el;
     }
     return null;
+  }
+  /** Element bloquejat de sota el punter, si no n'hi ha cap de desbloquejat per sobre. */
+  function lockedAt(wx, wy) {
+    return hitTest(wx, wy) ? null : hitTest(wx, wy, true);
   }
   function insideShape(el, wx, wy) {
     if (el.angle) {
@@ -1201,7 +1212,7 @@
    * Selecció i operacions amb elements
    * ========================================================= */
   function setSelection(ids) {
-    S.selected = new Set(ids);
+    S.selected = new Set(ids.filter((id) => { const el = byId(id); return !el || !el.locked; }));
     updateProps();
     requestRender();
   }
@@ -1456,7 +1467,7 @@
   canvas.addEventListener('pointerenter', () => { pointerOverCanvas = true; });
   canvas.addEventListener('pointerleave', () => {
     pointerOverCanvas = false;
-    if (hoverId || bindHintId) { hoverId = null; bindHintId = null; requestRender(); }
+    if (hoverId || bindHintId || lockHoverId) { hoverId = null; bindHintId = null; lockHoverId = null; requestRender(); }
     setLinkHover(null);
   });
   // Evita els esdeveniments de ratolí simulats després d'un toc (treurien el focus de l'editor de text)
@@ -1615,7 +1626,7 @@
       return;
     }
     setSelection([]);
-    drag = { type: 'marquee', x0: wx, y0: wy, x1: wx, y1: wy, base: [] };
+    drag = { type: 'marquee', x0: wx, y0: wy, x1: wx, y1: wy, base: [], locked: lockedAt(wx, wy) };
   }
 
   function onPointerMove(e) {
@@ -1674,6 +1685,12 @@
       case 'point': normalizeLinear(d.el); commit(); break;
       case 'erase': finishErase(); break;
       case 'paint': finishPaint(d); break;
+      case 'marquee':
+        if (d.locked && !lockTipShown && Math.hypot(d.x1 - d.x0, d.y1 - d.y0) * S.view.zoom < 6) {
+          lockTipShown = true;
+          toast('Aquest element està bloquejat. Per desbloquejar-lo, clic dret (o toc llarg) a sobre.', 4500);
+        }
+        break;
     }
     if (editing) ta.focus({ preventScroll: true });
     updateUI();
@@ -1711,7 +1728,7 @@
     if (cpEyedrop || S.tool === 'bucket' || S.tool === 'eyedropper') {
       // Ressalta l'element que es pintarà o del qual s'agafarà el color
       const t = bucketHit(wx, wy);
-      const id = t ? t.id : null;
+      const id = t && !(t.locked && S.tool === 'bucket' && !cpEyedrop) ? t.id : null;
       if (id !== hoverId) { hoverId = id; requestRender(); }
       return setCursor(cpEyedrop ? EYEDROP_CURSOR : baseCursor());
     }
@@ -1729,6 +1746,9 @@
     if (lin && linearHandleAt(lin, sx, sy)) return setCursor('pointer');
     const h = handleAt(sx, sy);
     if (h) return setCursor(handleCursor(h));
+    const lk = h || drag ? null : lockedAt(wx, wy);
+    const lid = lk && !(S.selected.size && inBox(wx, wy, selectionBounds(), 6 / S.view.zoom)) ? lk.id : null;
+    if (lid !== lockHoverId) { lockHoverId = lid; requestRender(); }
     if (hitTest(wx, wy) || (S.selected.size && inBox(wx, wy, selectionBounds(), 6 / S.view.zoom))) return setCursor('move');
     setCursor('default');
   }
@@ -1880,7 +1900,7 @@
   function startMove(wx, wy, alt) {
     const sel = selectedEls();
     // Els marcs s'enduen el que tenen a dins
-    const moving = alt ? sel : withFrameChildren(sel);
+    const moving = alt ? sel : withFrameChildren(sel).filter((el) => !el.locked);
     drag = {
       type: 'move', x0: wx, y0: wy, moved: false, alt,
       box: selectionBounds(),
@@ -2219,7 +2239,7 @@
   function eraseAt(wx, wy) {
     const tol = (touchy() ? 12 : 6) / S.view.zoom;
     for (const el of S.elements) {
-      if (!erasing.has(el.id) && hitElement(el, wx, wy, tol)) unitIdsFor(el).forEach((id) => erasing.add(id));
+      if (!el.locked && !erasing.has(el.id) && hitElement(el, wx, wy, tol)) unitIdsFor(el).forEach((id) => { if (!byId(id).locked) erasing.add(id); });
     }
   }
   function eraseAlong(wx, wy) {
@@ -3138,6 +3158,7 @@
   /* --- Pot de pintura --- */
   function paintEl(el) {
     if (drag.origs.has(el.id)) return;
+    if (el.locked) { drag.reason = drag.reason || 'locked'; return; }
     const tgt = S.style.bucketTarget;
     if (el.type === 'image') { drag.reason = drag.reason || 'image'; return; }
     if (tgt === 'fill') {
@@ -3183,6 +3204,7 @@
       notefill: 'Els pòsits sempre tenen color: tria un color de fons per pintar-los.',
       notransparent: 'El traç transparent només es pot posar a les formes.',
       image: 'Les imatges no es poden pintar.',
+      locked: 'Aquest element està bloquejat: desbloqueja\'l (clic dret o toc llarg a sobre) per pintar-lo.',
     }[d.reason];
     if (msg) toast(msg, 4000);
   }
@@ -3401,6 +3423,8 @@
       case 'flip-h': flipSelected('h'); break;
       case 'flip-v': flipSelected('v'); break;
       case 'delete': deleteSelected(); break;
+      case 'lock': lockSelected(); break;
+      case 'unlock-all': unlockAll(); break;
       case 'props-toggle': {
         const open = !propsEl.classList.contains('open');
         propsEl.classList.toggle('open', open);
@@ -3535,6 +3559,7 @@
       if (k === 'g') { e.preventDefault(); if (e.shiftKey) ungroupSelected(); else groupSelected(); return; }
       if (k === 'd') { e.preventDefault(); duplicateSelected(); return; }
       if (k === 'k') { e.preventDefault(); startLinkEdit(); return; }
+      if (k === 'l' && e.shiftKey && !e.altKey) { e.preventDefault(); if (S.selected.size) lockSelected(); else unlockAll(); return; }
       if (e.altKey && !e.shiftKey && S.selected.size) {
         const mop = { KeyU: 'union', KeyS: 'subtract', KeyI: 'intersect', KeyX: 'exclude' }[e.code];
         if (mop) { e.preventDefault(); mergeSelected(mop); return; }
@@ -3771,6 +3796,41 @@
       ctx.stroke(LINK_PATH);
       ctx.restore();
     }
+  }
+  /* Cadenat sobre l'element bloquejat que hi ha sota el punter */
+  const LOCK_PATH = new Path2D('M5 10.5h14v10H5zM8 10.5V7.5a4 4 0 0 1 8 0v3');
+  function drawLockBadge(th) {
+    if (!lockHoverId || (drag && drag.type !== 'focus')) return;
+    const el = byId(lockHoverId);
+    if (!el || !el.locked || S.tool !== 'selection') return;
+    const b = R.getBounds(el);
+    const [x1, y1] = toScreen(b.x, b.y);
+    const [x2] = toScreen(b.x + b.w, b.y);
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = th.accent;
+    ctx.globalAlpha = 0.6;
+    const [, y2] = toScreen(b.x, b.y + b.h);
+    ctx.strokeRect(Math.round(x1) - 4.5, Math.round(y1) - 4.5, Math.round(x2 - x1) + 9, Math.round(y2 - y1) + 9);
+    ctx.restore();
+    const cx = Math.round(x2 + 4 - (el.link ? BADGE_R * 2 + 6 : 0)), cy = Math.round(y1 - 4);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, BADGE_R, 0, TAU);
+    ctx.fillStyle = S.theme === 'dark' ? '#1f2026' : '#ffffff';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = th.accent;
+    ctx.stroke();
+    ctx.translate(cx - 7.2, cy - 7.6);
+    ctx.scale(0.6, 0.6);
+    ctx.lineWidth = 2.3;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = th.accent;
+    ctx.stroke(LOCK_PATH);
+    ctx.restore();
   }
   function linkBadgeAt(sx, sy) {
     const r = BADGE_R + (touchy() ? 8 : 2);
@@ -4710,7 +4770,7 @@
    * ========================================================= */
   async function rasterizeSelected() {
     if (editing) commitText();
-    const sel = withFrameChildren(S.elements.filter((el) => S.selected.has(el.id))).filter((el) => el.type !== 'frame');
+    const sel = withFrameChildren(S.elements.filter((el) => S.selected.has(el.id))).filter((el) => el.type !== 'frame' && !el.locked);
     if (!sel.length) { toast('Selecciona el que vulguis convertir en imatge'); return; }
     await R.preloadImages(sel, files);
     const PAD = 2;
@@ -5367,14 +5427,60 @@
     paste: svgI('<path d="M9 4.5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-12a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="3.5" rx="1"/>'),
     svg: svgI('<path d="M7.5 5 3 12l4.5 7M16.5 5 21 12l-4.5 7M13.5 4l-3 16"/>'),
     all: svgI('<rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 2.6"/>'),
+    lock: svgI('<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>'),
+    unlock: svgI('<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 7.6-1.7"/>'),
   };
+  /* --- Bloquejar elements (no es poden seleccionar, moure, esborrar ni pintar) --- */
+  /** El grup (o l'element) bloquejat al qual pertany: es desbloqueja sencer. */
+  function lockUnitIds(el) {
+    const gs = groupsOf(el);
+    if (!gs.length) return [el.id];
+    const g = gs[gs.length - 1];
+    return S.elements.filter((e) => e.locked && groupsOf(e).includes(g)).map((e) => e.id);
+  }
+  function lockSelected() {
+    if (editing) commitText();
+    closeCtxMenu();
+    const sel = selectedEls();
+    if (!sel.length) return;
+    for (const el of sel) { el.locked = true; bump(el); }
+    S.editingGroup = null;
+    setSelection([]);
+    commit();
+    toast(sel.length === 1
+      ? 'Element bloquejat: ja no es pot moure ni seleccionar. Per desbloquejar-lo, clic dret (o toc llarg) a sobre.'
+      : sel.length + ' elements bloquejats: ja no es poden moure ni seleccionar. Per desbloquejar-los, clic dret (o toc llarg) a sobre.', 4500);
+  }
+  function unlockIds(ids) {
+    const els = ids.map(byId).filter((el) => el && el.locked);
+    if (!els.length) return;
+    for (const el of els) { delete el.locked; bump(el); }
+    if (S.tool !== 'selection') setTool('selection');
+    S.editingGroup = null;
+    setSelection(expandToUnits(els.map((el) => el.id)));
+    commit();
+  }
+  function unlockAll() {
+    if (editing) commitText();
+    closeCtxMenu();
+    const els = S.elements.filter((el) => el.locked);
+    if (!els.length) { toast('No hi ha cap element bloquejat'); return; }
+    unlockIds(els.map((el) => el.id));
+    toast(els.length === 1 ? 'S\'ha desbloquejat 1 element' : 'S\'han desbloquejat ' + els.length + ' elements');
+  }
+
   /** Reaprofita la icona d'un botó que ja existeix a la pàgina. */
   const iconOf = (sel) => { const s = document.querySelector(sel + ' svg'); return s ? s.outerHTML : ''; };
 
   function ctxItems(onEl) {
-    if (!onEl) {
+    if (!onEl || onEl === 'locked') {
       const empty = !S.elements.length;
-      return [
+      const nLocked = S.elements.filter((el) => el.locked).length;
+      const head = [];
+      if (onEl === 'locked') head.push({ id: 'unlock', label: 'Desbloqueja', kbd: 'Ctrl+Maj+L', icon: CTX_ICONS.unlock });
+      if (nLocked && (onEl !== 'locked' || nLocked > ctxLockedIds.length)) head.push({ id: 'unlock-all', label: 'Desbloqueja-ho tot', icon: CTX_ICONS.unlock });
+      if (head.length) head.push('-');
+      return head.concat([
         { id: 'paste', label: 'Enganxa', kbd: 'Ctrl+V', icon: CTX_ICONS.paste },
         { id: 'select-all', label: 'Selecciona-ho tot', kbd: 'Ctrl+A', icon: CTX_ICONS.all, disabled: empty },
         { id: 'fit', label: 'Ajusta a la pantalla', kbd: 'Maj+1', icon: iconOf('#menu [data-action="fit"]'), disabled: empty },
@@ -5390,7 +5496,7 @@
         { id: 'zen', label: 'Mode zen', kbd: 'Alt+Z', icon: iconOf('#menu [data-action="zen"]'), checked: !!S.zen },
         '-',
         { id: 'present', label: 'Presenta', kbd: 'Alt+Maj+P', icon: iconOf('#menu [data-action="present"]'), disabled: empty },
-      ];
+      ]);
     }
     const units = selectionUnits();
     const sel = selectedEls();
@@ -5441,6 +5547,7 @@
       '-',
       { id: 'rasterize', label: 'Converteix en imatge', icon: iconOf('#props [data-action="rasterize"]') },
       { id: 'lib-add', label: 'Afegeix a la llibreria…', icon: iconOf('#props [data-action="lib-add"]') },
+      { id: 'lock', label: 'Bloqueja', kbd: 'Ctrl+Maj+L', icon: CTX_ICONS.lock },
       { id: 'duplicate', label: 'Duplica', kbd: 'Ctrl+D', icon: iconOf('#props [data-action="duplicate"]') },
       { id: 'delete', label: 'Elimina', kbd: 'Supr', icon: iconOf('#props [data-action="delete"]'), danger: true },
     );
@@ -5546,7 +5653,17 @@
     const [wx, wy] = toWorld(clientX - r.left, clientY - r.top);
     ctxWorld = [wx, wy];
     const hit = hitTest(wx, wy);
+    const lk = hit ? null : hitTest(wx, wy, true);
+    ctxLockedIds = lk ? lockUnitIds(lk) : [];
     let onEl = false;
+    if (lk && !(S.selected.size && inBox(wx, wy, selectionBounds(), 6 / S.view.zoom))) {
+      // Element bloquejat: no se selecciona, però el menú permet desbloquejar-lo
+      if (S.selected.size) { S.editingGroup = null; setSelection([]); }
+      lockHoverId = lk.id;
+      requestRender();
+      openCtxMenu(clientX, clientY, 'locked', false);
+      return;
+    }
     if (hit) {
       if (S.editingGroup && !groupsOf(hit).includes(S.editingGroup)) S.editingGroup = null;
       if (S.tool !== 'selection') setTool('selection');
@@ -5680,6 +5797,7 @@
       case 'export-svg': quickExport('svg'); break;
       case 'fit-sel': fitToContent(selectedEls()); break;
       case 'select-all': setTool('selection'); S.editingGroup = null; setSelection(S.elements.map((el) => el.id)); break;
+      case 'unlock': unlockIds(ctxLockedIds); break;
       case 'edit-note': { const n = selectedEls(); if (n.length === 1) startEditText(n[0], false); break; }
       case 'open-link': { const n = selectedEls(); if (n.length === 1) openLink(n[0].link); break; }
       case 'remove-link': removeLink(linkTarget()); break;
@@ -5771,6 +5889,7 @@
       el.id = nid;
       el.x += dx;
       el.y += dy;
+      delete el.locked;
     }
     remapBindings(els, idMap);
     S.elements.push(...els);
@@ -6206,6 +6325,7 @@
         angle: +x.angle || 0,
         groupIds: Array.isArray(x.groupIds) ? x.groupIds.map(String) : [],
       };
+      if (x.locked) base.locked = true;
       if (x.id) exIds.set(x.id, base.id);
       if (x.startBinding && x.startBinding.elementId) pendingBinds.push([base, 'startBinding', x.startBinding.elementId]);
       if (x.endBinding && x.endBinding.elementId) pendingBinds.push([base, 'endBinding', x.endBinding.elementId]);

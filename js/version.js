@@ -1,7 +1,13 @@
 /* Versió de Pissarra i registre de canvis (es genera juntament amb CHANGELOG.md). */
 window.PissarraVersion = {
-  "version": "1.30.0",
+  "version": "1.31.0",
   "changes": [
+    {
+      "v": "1.31.0",
+      "items": [
+        "Bloquejar elements (Ctrl+Maj+L, «Accions» o menú contextual): queden fixos i no es poden seleccionar, moure, esborrar ni pintar. Es desbloquegen amb clic dret (o toc llarg) a sobre, o tots alhora des del menú contextual del llenç."
+      ]
+    },
     {
       "v": "1.30.0",
       "items": [

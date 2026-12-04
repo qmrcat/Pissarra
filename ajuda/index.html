@@ -392,6 +392,20 @@
           <p>Els elements nous queden a sobre dels anteriors. Per canviar l'ordre: <kbd>Ctrl</kbd>+<kbd>]</kbd> endavant i <kbd>Ctrl</kbd>+<kbd>[</kbd> enrere; amb <kbd>Maj</kbd>, del tot al davant o al fons.</p>
         </article>
 
+        <article class="topic" id="bloquejar">
+          <h3>Bloquejar elements</h3>
+          <p class="where">Selecciona'ls · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>L</kbd> · o <b>Accions</b> · o menú contextual · <b>Bloqueja</b></p>
+          <p>Un element bloquejat queda <strong>fix</strong>: no es pot seleccionar, moure, redimensionar, esborrar (ni amb la goma) ni pintar amb el pot. És ideal per a un fons, una plantilla o un esquema de base sobre el qual vols dibuixar sense desplaçar-lo sense voler: els clics hi passen a través, així que pots dibuixar a sobre o fer un requadre de selecció començant damunt seu.</p>
+          <ul>
+            <li>En passar-hi per sobre amb l'eina Selecció, es marca amb una línia discontínua i un <strong>cadenat</strong>.</li>
+            <li>Per <strong>desbloquejar-lo</strong>: clic dret (o toc llarg) a sobre → <strong>Desbloqueja</strong>. Torna a quedar seleccionat.</li>
+            <li><strong>Desbloqueja-ho tot</strong>: clic dret en un lloc buit, o <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>L</kbd> sense res seleccionat.</li>
+            <li>Un grup bloquejat es desbloqueja sencer. Les fletxes s'hi poden continuar enganxant.</li>
+            <li>Si mous un marc, el contingut bloquejat de dins no es mou.</li>
+          </ul>
+          <div class="callout"><span class="c-label">Truc</span><p>El que copies, enganxes o insereixes des de la llibreria sempre arriba desbloquejat. Els elements bloquejats d'un fitxer de l'Excalidraw es mantenen bloquejats.</p></div>
+        </article>
+
         <article class="topic" id="copiar">
           <h3>Copiar, duplicar i desfer</h3>
           <ul>
@@ -410,8 +424,9 @@
         <article class="topic" id="menu-contextual">
           <h3>Menú contextual</h3>
           <p class="where"><b>Clic dret</b> · toc llarg · <kbd>Maj</kbd>+<kbd>F10</kbd></p>
-          <p><strong>Sobre un element o una selecció</strong>: retalla, copia, enganxa, copia com a PNG, exporta a PNG o SVG, agrupa o desagrupa, capes, alinea, distribueix i ajunta, inverteix, ombra, enllaç, afegeix a la llibreria, ajusta la vista, duplica i elimina.</p>
-          <p><strong>En un lloc buit</strong>: enganxa en aquell punt, selecciona-ho tot, ajusta a la pantalla, desfés, refés, copia o exporta el dibuix, quadrícula i mode zen.</p>
+          <p><strong>Sobre un element o una selecció</strong>: retalla, copia, enganxa, copia com a PNG, exporta a PNG o SVG, agrupa o desagrupa, capes, alinea, distribueix i ajunta, inverteix, ombra, enllaç, afegeix a la llibreria, bloqueja, ajusta la vista, duplica i elimina.</p>
+          <p><strong>Sobre un element bloquejat</strong>: desbloqueja (i, si n'hi ha més, desbloqueja-ho tot), a més de les opcions del llenç.</p>
+          <p><strong>En un lloc buit</strong>: desbloqueja-ho tot (si hi ha elements bloquejats), enganxa en aquell punt, selecciona-ho tot, ajusta a la pantalla, desfés, refés, copia o exporta el dibuix, quadrícula i mode zen.</p>
         </article>
       </section>
 
@@ -508,6 +523,7 @@
             <li>Mentre dibuixes, l'element on s'enganxarà es ressalta.</li>
             <li>Si la deixes a prop del centre, apunta al centre; si no, al punt on l'has deixada.</li>
             <li>Per <strong>no enganxar-la</strong>, mantén <kbd>Ctrl</kbd> mentre dibuixes.</li>
+            <li>També s'enganxen als elements <strong>bloquejats</strong>, que no es mouen.</li>
             <li>Per <strong>desenganxar</strong> un extrem, arrossega'l fora de l'element. Els extrems enganxats es veuen plens.</li>
             <li>Duplicar o copiar elements i fletxes junts manté les unions entre les còpies.</li>
           </ul>
@@ -764,6 +780,7 @@
                 <tr><td>Proporcions fixes / angles de 15°</td><td>Mantenir <kbd>Maj</kbd> mentre dibuixes</td></tr>
                 <tr><td>Dibuixar sense enganxar la fletxa</td><td>Mantenir <kbd>Ctrl</kbd></td></tr>
                 <tr><td>Afegir o editar un enllaç</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td></tr>
+                <tr><td>Bloquejar la selecció (sense selecció: desbloquejar-ho tot)</td><td><kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>L</kbd></td></tr>
                 <tr><td>Distribuir en horitzontal / vertical</td><td><kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>H</kbd> / <kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>V</kbd></td></tr>
                 <tr><td>Fusionar: unió / resta / intersecció / exclusió</td><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>U</kbd> / <kbd>S</kbd> / <kbd>I</kbd> / <kbd>X</kbd></td></tr>
                 <tr><td>Menú contextual</td><td>Clic dret · <kbd>Maj</kbd>+<kbd>F10</kbd> · tecla de menú</td></tr>
