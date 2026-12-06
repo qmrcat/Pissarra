@@ -1,7 +1,20 @@
 /* Versió de Pissarra i registre de canvis (es genera juntament amb CHANGELOG.md). */
 window.PissarraVersion = {
-  "version": "1.31.0",
+  "version": "1.33.0",
   "changes": [
+    {
+      "v": "1.33.0",
+      "items": [
+        "Secció «Gir» al panell: angle exacte amb un control lliscant (0°–359°), un camp per escriure els graus i botons d'angles fixos (0°, 30°, 45°, 60°, 90°, 120°, 180° i 270°)."
+      ]
+    },
+    {
+      "v": "1.32.0",
+      "items": [
+        "Monotesel·les aperiòdiques, les «rajoles einstein» (eina J): barret, tortuga i espectre, que es poden reflectir, acolorir i fusionar com qualsevol forma.",
+        "«Crea un mosaic…»: insereix un fragment d'enrajolat aperiòdic de 30, 100 o 300 barrets o espectres, amb vista prèvia i colors per tipus de peça."
+      ]
+    },
     {
       "v": "1.31.0",
       "items": [

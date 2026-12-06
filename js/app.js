@@ -41,6 +41,7 @@
   let lockHoverId = null; // element bloquejat sota el punter (es mostra el cadenat)
   let ctxLockedIds = []; // element bloquejat on s'ha obert el menú contextual
   let lockTipShown = false;
+  let rotSess = null; // gir en curs amb el control lliscant del panell «Gir»
   /** Gira el punt (x, y) un angle a (radians) al voltant de (cx, cy). */
   const rotPt = (x, y, cx, cy, a) => {
     const c = Math.cos(a), s = Math.sin(a), dx = x - cx, dy = y - cy;
@@ -63,13 +64,17 @@
   /** Elements amb fons (el pot de pintura i el comptagotes hi poden actuar). */
   const FILLED = new Set(['rectangle', 'ellipse', 'diamond', 'polygon', 'note', 'freedraw', 'path']);
   const LINEAR = new Set(['line', 'arrow']);
-  const CREATE_TOOLS = new Set(['rectangle', 'ellipse', 'diamond', 'polygon', 'line', 'arrow', 'freedraw', 'text', 'note', 'frame']);
+  const CREATE_TOOLS = new Set(['rectangle', 'ellipse', 'diamond', 'polygon', 'monotile', 'line', 'arrow', 'freedraw', 'text', 'note', 'frame']);
+  const MT = window.PissarraMonotile;
+  const isTile = (el) => !!(el && el.type === 'polygon' && el.tile);
   const NOTE_SIZE = 200; // mida d'un pòsit nou creat amb un clic
   const NOTE_MIN = 40;
+  const TILE_W = 160; // amplada d'una monotesel·la creada amb un clic
 
   /** A quins tipus d'element s'aplica cada propietat. */
   const PROP_TYPES = {
     sides: ['polygon'],
+    tile: ['polygon'],
     stroke: ['rectangle', 'ellipse', 'diamond', 'polygon', 'path', 'line', 'arrow', 'freedraw', 'text', 'note'],
     fill: ['rectangle', 'ellipse', 'diamond', 'polygon', 'path', 'note', 'freedraw'],
     fillStyle: ['rectangle', 'ellipse', 'diamond', 'polygon', 'path', 'freedraw'],
@@ -132,6 +137,7 @@
       lockRatio: false, // «Mida»: mantenir les proporcions en escriure l'amplada o l'alçada
       shadow: 0, // ombra dels elements nous: 0 cap, 1 suau, 2 marcada
       sides: 5, // cares dels polígons nous (per defecte, un pentàgon)
+      tile: 'hat', // monotesel·la aperiòdica de l'eina «Einstein»: hat, turtle o spectre
       noteFill: '#ffec99', // color dels pòsits nous
       noteShadow: 1, // els pòsits tenen ombra per defecte
       bucketTarget: 'fill', // el pot de pintura pinta el fons ('fill') o el traç ('stroke')
@@ -248,9 +254,13 @@
     }
     if (out.type === 'polygon') out.sides = R.clampSides(out.sides);
     else delete out.sides;
+    if (out.type === 'polygon' && MT.isKind(out.tile)) {
+      if (out.tfx) out.tfx = true; else delete out.tfx;
+      if (out.tfy) out.tfy = true; else delete out.tfy;
+    } else { delete out.tile; delete out.tfx; delete out.tfy; }
     if (out.sideStrokes != null) {
       const sl = ['rectangle', 'diamond', 'polygon'].includes(out.type) && Array.isArray(out.sideStrokes)
-        ? fitSideList(out.sideStrokes, out.type === 'polygon' ? out.sides : 4) : null;
+        ? fitSideList(out.sideStrokes, out.type === 'polygon' ? (out.tile ? MT.norm(out.tile).length : out.sides) : 4) : null;
       if (sl) out.sideStrokes = sl; else delete out.sideStrokes;
     }
     if (out.type === 'frame') {
@@ -354,6 +364,7 @@
         S.view = { x: +a.view.x, y: +a.view.y, zoom: clamp(+a.view.zoom, MIN_ZOOM, MAX_ZOOM) };
       }
       if (a.style) for (const k in S.style) if (a.style[k] !== undefined) S.style[k] = a.style[k];
+      if (!MT.isKind(S.style.tile)) S.style.tile = 'hat';
       if (typeof a.fileName === 'string') S.fileName = cleanFileName(a.fileName) || null;
       if (a.toolbarPos === 'top' || a.toolbarPos === 'bottom') S.toolbarPos = a.toolbarPos;
       if (typeof a.minimap === 'boolean') S.minimap = a.minimap;
@@ -1212,6 +1223,7 @@
    * Selecció i operacions amb elements
    * ========================================================= */
   function setSelection(ids) {
+    rotSess = null;
     S.selected = new Set(ids.filter((id) => { const el = byId(id); return !el || !el.locked; }));
     updateProps();
     requestRender();
@@ -1791,6 +1803,7 @@
     const extra = LINEAR.has(type)
       ? { points: [[0, 0], [0, 0]], arrowheads: type === 'arrow' ? S.style.arrowheads : 'none' }
       : {};
+    if (type === 'monotile') { type = 'polygon'; extra.tile = S.style.tile; }
     const el = newElement(type, x, y, extra);
     S.elements.push(el);
     drag = { type: 'create', el, x0: x, y0: y };
@@ -1823,7 +1836,12 @@
       refreshArrow(el, elementMap());
     } else {
       let w = x - drag.x0, h = y - drag.y0;
-      if (e.shiftKey) {
+      if (e.shiftKey && el.tile) {
+        // Monotesel·la: les proporcions naturals de la peça
+        const k = MT.aspect(el.tile);
+        if (Math.abs(h) > Math.abs(w) * k) w = (w < 0 ? -1 : 1) * Math.abs(h) / k;
+        else h = (h < 0 ? -1 : 1) * Math.abs(w) * k;
+      } else if (e.shiftKey) {
         const s = Math.max(Math.abs(w), Math.abs(h));
         w = (w < 0 ? -1 : 1) * s;
         h = (h < 0 ? -1 : 1) * s;
@@ -1883,6 +1901,14 @@
       if (!S.locked) setTool('selection');
       startEditText(el, true);
       return;
+    }
+    if (el.tile && Math.max(el.w, el.h) * S.view.zoom < 8) {
+      // Amb un clic, una peça de mida estàndard i proporcions naturals, centrada al punt
+      el.w = TILE_W;
+      el.h = round2(TILE_W * MT.aspect(el.tile));
+      el.x = snapV(d.x0 - el.w / 2);
+      el.y = snapV(d.y0 - el.h / 2);
+      bump(el);
     }
     const b = R.getBounds(el);
     if (Math.max(b.w, b.h) * S.view.zoom < 4) {
@@ -1995,7 +2021,12 @@
       el.flipX = sx < 0 ? !o.flipX : !!o.flipX;
       el.flipY = sy < 0 ? !o.flipY : !!o.flipY;
     }
-    if (o.sideStrokes) {
+    if (o.tile) {
+      if (sx < 0) el.tfx = !o.tfx; else el.tfx = !!o.tfx;
+      if (sy < 0) el.tfy = !o.tfy; else el.tfy = !!o.tfy;
+      if (!el.tfx) delete el.tfx;
+      if (!el.tfy) delete el.tfy;
+    } else if (o.sideStrokes) {
       let l = o.sideStrokes;
       if (sx < 0) l = mirrorSideList(el, l, true);
       if (sy < 0) l = mirrorSideList(el, l, false);
@@ -2157,6 +2188,46 @@
     commit();
   }
 
+  /* --- Angle exacte (panell «Gir»): control lliscant, camp numèric i angles fixos --- */
+  /** Angle de referència de la selecció: el del primer element que en té (les línies no en guarden). */
+  function refAngle(sel) {
+    const el = sel.find((e) => !LINEAR.has(e.type) && e.type !== 'freedraw');
+    return el ? normAngle(el.angle || 0) : 0;
+  }
+  const toDeg = (a) => ((Math.round((a * 180) / Math.PI) % 360) + 360) % 360;
+  /** Posa la selecció a `deg` graus (respecte a l'angle de referència); amb final, desa a l'historial. */
+  function setSelectionAngle(deg, final) {
+    if (editing) commitText();
+    const sel = selectedEls();
+    if (!sel.length || sel.some(isFrame)) { rotSess = null; return; }
+    if (!rotSess) {
+      const [cx, cy] = rotationCenter(sel);
+      detachOutside(sel);
+      rotSess = { cx, cy, base: refAngle(sel), origs: new Map(sel.map((el) => [el.id, cloneEl(el)])) };
+    }
+    const target = (deg * Math.PI) / 180;
+    let d = target - rotSess.base;
+    if (Math.abs(d) < 1e-9) d = 0;
+    rotateEls(rotSess.origs, rotSess.cx, rotSess.cy, d);
+    refreshBindings(rotSess.origs);
+    const out = $('#rot-input');
+    if (document.activeElement !== out) out.value = deg;
+    if (final) {
+      rotSess = null;
+      commit();
+      updateProps();
+    }
+    requestRender();
+  }
+  function syncRotation(sel) {
+    if (rotSess) return;
+    const deg = toDeg(refAngle(sel));
+    const rg = $('#rot-range'), inp = $('#rot-input');
+    if (document.activeElement !== rg) rg.value = deg;
+    if (document.activeElement !== inp) inp.value = deg;
+    for (const b of $$('[data-angle]', propsEl)) b.classList.toggle('active', +b.dataset.angle === deg);
+  }
+
   /** Inverteix la selecció horitzontalment ('h') o verticalment ('v') respecte al seu centre. */
   /** Reflecteix una forma fusionada dins de la seva caixa. */
   const mirrorPolys = (polys, horiz) => polys.map((poly) => poly.map((r) => r.map((p) => (horiz ? [1 - p[0], p[1]] : [p[0], 1 - p[1]]))));
@@ -2192,7 +2263,12 @@
         else el.flipY = !el.flipY;
       }
       if (el.type === 'path') el.polys = mirrorPolys(el.polys, horiz);
-      if (el.sideStrokes) el.sideStrokes = mirrorSideList(el, el.sideStrokes, horiz);
+      if (el.tile) {
+        // El contorn es reflecteix mantenint la numeració dels costats (els colors per costat el segueixen)
+        if (horiz) el.tfx = !el.tfx || undefined; else el.tfy = !el.tfy || undefined;
+        if (!el.tfx) delete el.tfx;
+        if (!el.tfy) delete el.tfy;
+      } else if (el.sideStrokes) el.sideStrokes = mirrorSideList(el, el.sideStrokes, horiz);
       bump(el);
     }
     commit();
@@ -2435,6 +2511,7 @@
    * Eines i interfície
    * ========================================================= */
   let polyHintShown = false;
+  let tileHintShown = false;
   function setTool(t) {
     if (t === 'image') { openImagePicker(); return; }
     if (editing) commitText();
@@ -2443,6 +2520,10 @@
     if (t === 'polygon' && S.tool !== 'polygon' && !polyHintShown) {
       polyHintShown = true;
       toast('Polígon de ' + R.clampSides(S.style.sides) + ' cares: canvia-ho a «Cares del polígon» del panell' + (W <= 640 ? ' (botó «Estil»)' : ''), 4000);
+    }
+    if (t === 'monotile' && S.tool !== 'monotile' && !tileHintShown) {
+      tileHintShown = true;
+      toast('Monotesel·la aperiòdica: ' + MT.NAMES[S.style.tile].toLowerCase() + '. Tria la peça o crea un mosaic al panell' + (W <= 640 ? ' (botó «Estil»)' : '') + '.', 4500);
     }
     S.tool = t;
     if (cpEyedrop) setCpEyedrop(false);
@@ -2649,6 +2730,7 @@
   function contextTypes() {
     const sel = selectedEls();
     if (sel.length) return new Set(sel.map((e) => e.type));
+    if (S.tool === 'monotile') return new Set(['polygon']);
     if (CREATE_TOOLS.has(S.tool)) return new Set([S.tool]);
     if (editing) return new Set([editing.el.type]);
     return new Set();
@@ -2663,7 +2745,8 @@
       if (st && st.id === sideSelFor) return sideColor(st, Math.min(...sideSel));
     }
     const target = editing ? [editing.el] : selectedEls();
-    const el = target.find((e) => appliesTo(key, e.type) && (key !== 'stroke' || e.stroke !== 'transparent' || SHAPES.has(e.type)));
+    const el = target.find((e) => appliesTo(key, e.type) && (key !== 'stroke' || e.stroke !== 'transparent' || SHAPES.has(e.type))
+      && (key !== 'tile' || e.tile) && (key !== 'sides' || !e.tile));
     if (el) return el[key];
     if (key === 'stroke' && S.style.stroke === 'transparent' && !contextHasShape()) return S.style.lastStroke || '#1e1e1e';
     if (S.tool === 'note' && !bucketMode()) {
@@ -2698,6 +2781,9 @@
       else if (key === 'align') vis = sel.length > 1;
       else if (key === 'distribute') vis = selectionUnits().length > 1;
       else if (key === 'sideStrokes') vis = !!sideTarget();
+      else if (key === 'rotation') vis = sel.length > 0 && !editing && !sel.some(isFrame);
+      else if (key === 'sides') vis = sel.length ? sel.some((el) => el.type === 'polygon' && !el.tile) : S.tool === 'polygon';
+      else if (key === 'tile') vis = sel.length ? sel.some(isTile) : S.tool === 'monotile';
       else if (key === 'size') vis = sel.length > 0 && !editing;
       else if (key === 'merge') vis = sel.filter(mergeable).length > 1;
       else if (key === 'fillStyle') vis = any('fillStyle') && currentValue('fill') !== 'transparent';
@@ -2750,6 +2836,7 @@
         custom.style.setProperty('--c', R.themeColor(v, S.theme));
       }
     }
+    if (secVis.rotation) syncRotation(sel);
     syncActionBar(secVis);
     if (!libEl.hidden) $('#lib-add').disabled = !S.selected.size;
     if (picker.key === 'stroke' || picker.key === 'fill') {
@@ -2779,6 +2866,18 @@
     if (key === 'stroke' && value !== 'transparent') S.style.lastStroke = value;
     for (const el of targets) {
       if (!appliesTo(key, el.type)) continue;
+      if (key === 'sides' && el.tile) continue;
+      if (key === 'tile') {
+        if (!el.tile || el.tile === value) continue;
+        // Canvi de peça: mateixa amplada i centre, proporcions de la nova peça
+        const [cx, cy] = R.elCenter(el);
+        el.tile = value;
+        el.h = round2(el.w * MT.aspect(value));
+        el.x = cx - el.w / 2;
+        el.y = cy - el.h / 2;
+        bump(el);
+        continue;
+      }
       if (key === 'stroke' && value === 'transparent' && !SHAPES.has(el.type)) continue;
       if (key === 'fill' && value === 'transparent' && el.type === 'note') continue;
       el[key] = value;
@@ -3331,13 +3430,15 @@
     if (editing && e.target.closest('button')) e.preventDefault();
   });
   propsEl.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-value]');
+    const b = e.target.closest('button[data-value], button[data-angle]');
     if (!b) return;
+    if (b.dataset.angle != null) { setSelectionAngle(+b.dataset.angle, true); return; }
     const group = b.closest('[data-key]');
     if (group) setProp(group.dataset.key, parseVal(b.dataset.value));
   });
   propsEl.addEventListener('input', (e) => {
     const t = e.target;
+    if (t.id === 'rot-range') { setSelectionAngle(+t.value, false); return; }
     if (t.type === 'range') setProp('opacity', +t.value, false);
     if (t.id === 'sides-input') {
       const n = Math.round(+t.value);
@@ -3346,6 +3447,13 @@
   });
   propsEl.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.id === 'rot-range') { setSelectionAngle(+t.value, true); return; }
+    if (t.id === 'rot-input') {
+      const v = Math.round(+t.value);
+      if (Number.isFinite(v)) setSelectionAngle(((v % 360) + 360) % 360, true);
+      else updateProps();
+      return;
+    }
     if (t.type === 'range' && !editing) commit();
     if (t.id === 'sides-input') {
       t.value = R.clampSides(t.value);
@@ -3424,6 +3532,7 @@
       case 'flip-v': flipSelected('v'); break;
       case 'delete': deleteSelected(); break;
       case 'lock': lockSelected(); break;
+      case 'mosaic': openMosaicDialog(); break;
       case 'unlock-all': unlockAll(); break;
       case 'props-toggle': {
         const open = !propsEl.classList.contains('open');
@@ -3531,7 +3640,7 @@
   const TOOL_KEYS = {
     v: 'selection', 1: 'selection', h: 'hand', r: 'rectangle', 2: 'rectangle', d: 'diamond', 3: 'diamond',
     o: 'ellipse', 4: 'ellipse', a: 'arrow', 5: 'arrow', l: 'line', 6: 'line', p: 'freedraw', 7: 'freedraw',
-    t: 'text', 8: 'text', n: 'note', f: 'frame', k: 'polygon', 9: 'image', e: 'eraser', 0: 'eraser', b: 'bucket', i: 'eyedropper',
+    t: 'text', 8: 'text', n: 'note', f: 'frame', k: 'polygon', j: 'monotile', 9: 'image', e: 'eraser', 0: 'eraser', b: 'bucket', i: 'eyedropper',
   };
   function isTypingTarget(t) {
     if (!t) return false;
@@ -4481,7 +4590,7 @@
     const sel = editing ? [] : selectedEls();
     return sel.length === 1 && SIDED.has(sel[0].type) ? sel[0] : null;
   }
-  const sideCount = (el) => (el.type === 'polygon' ? R.clampSides(el.sides) : 4);
+  const sideCount = (el) => (el.type === 'polygon' ? (el.tile ? MT.norm(el.tile).length : R.clampSides(el.sides)) : 4);
   /** Ajusta la llista de colors per costat a n costats (null: el color del traç de la figura). */
   function fitSideList(list, n) {
     const out = [];
@@ -4763,6 +4872,144 @@
     const left = sel.length - ok.length;
     const names = { union: 'Formes unides', subtract: 'Forma restada', intersect: 'Intersecció feta', exclude: 'Part comuna exclosa' };
     toast(names[op] + (left ? ' · ' + left + (left === 1 ? ' element no es podia fusionar i s\'ha deixat igual' : ' elements no es podien fusionar i s\'han deixat igual') : ''), left ? 4500 : 2200);
+  }
+
+  /* =========================================================
+   * Mosaic aperiòdic de monotesel·les (barrets o espectres)
+   * ========================================================= */
+  // Colors «per tipus»: barrets segons la metapeça (H, T, P, F; els reflectits, H1, en blau fosc)
+  // i espectres segons el grup de la substitució (el segon espectre de cada parella Γ, en blau fosc)
+  const MOSAIC_COLORS = {
+    hat: { H1: '#1c7ed6', H: '#a5d8ff', T: '#ffec99', P: '#d0bfff', F: '#b2f2bb' },
+    spectre: { Gamma1: '#74c0fc', Gamma2: '#1c7ed6', Delta: '#a5d8ff', Theta: '#b2f2bb', Lambda: '#ffec99', Xi: '#ffd8a8', Pi: '#ffc9c9', Sigma: '#d0bfff', Phi: '#c3fae8', Psi: '#e9ecef' },
+  };
+  const MOSAIC_SIZES = { s: 30, m: 100, l: 300 };
+  const mosaicOpts = { kind: 'hat', size: 'm', colors: 'type', group: true };
+  const mosaicDlg = $('#mosaic-dialog');
+  let mosaicCache = null;
+  function mosaicTiles() {
+    const key = mosaicOpts.kind + ':' + mosaicOpts.size;
+    if (!mosaicCache || mosaicCache.key !== key) {
+      const tiles = MT.mosaic(mosaicOpts.kind, MOSAIC_SIZES[mosaicOpts.size]);
+      mosaicCache = { key, tiles, pls: tiles.map((t) => MT.placement(mosaicOpts.kind, t.M)) };
+    }
+    return mosaicCache;
+  }
+  /** Contorn d'una peça col·locada (unitats del contorn). */
+  function placedOutline(kind, p) {
+    const c = Math.cos(p.angle), s = Math.sin(p.angle);
+    return MT.norm(kind).map(([u, v]) => {
+      const x = (p.mirror ? 1 - u : u) * p.w - p.w / 2, y = v * p.h - p.h / 2;
+      return [p.cx + x * c - y * s, p.cy + x * s + y * c];
+    });
+  }
+  function mosaicColor(label) {
+    return mosaicOpts.colors === 'type' ? MOSAIC_COLORS[mosaicOpts.kind][label] || '#a5d8ff' : S.style.fill;
+  }
+  function drawMosaicPreview() {
+    const cv = $('#mosaic-preview');
+    const box = cv.parentElement;
+    const dpr = window.devicePixelRatio || 1;
+    const cw = box.clientWidth, ch = box.clientHeight;
+    cv.width = Math.round(cw * dpr);
+    cv.height = Math.round(ch * dpr);
+    cv.style.width = cw + 'px';
+    cv.style.height = ch + 'px';
+    const c = cv.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, cw, ch);
+    const { tiles, pls } = mosaicTiles();
+    const polys = pls.map((p) => placedOutline(mosaicOpts.kind, p));
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    for (const P of polys) for (const [x, y] of P) { x1 = Math.min(x1, x); y1 = Math.min(y1, y); x2 = Math.max(x2, x); y2 = Math.max(y2, y); }
+    const s = Math.min((cw - 16) / (x2 - x1), (ch - 16) / (y2 - y1));
+    const ox = (cw - (x2 - x1) * s) / 2 - x1 * s, oy = (ch - (y2 - y1) * s) / 2 - y1 * s;
+    const strokeC = R.themeColor(S.style.stroke === 'transparent' ? '#1e1e1e' : S.style.stroke, S.theme);
+    c.lineJoin = 'round';
+    c.lineWidth = Math.max(0.6, Math.min(1.5, s * 0.06));
+    polys.forEach((P, i) => {
+      c.beginPath();
+      P.forEach(([x, y], j) => (j ? c.lineTo(x * s + ox, y * s + oy) : c.moveTo(x * s + ox, y * s + oy)));
+      c.closePath();
+      const f = mosaicColor(tiles[i].label);
+      if (f && f !== 'transparent') { c.fillStyle = R.themeColor(f, S.theme); c.fill(); }
+      c.strokeStyle = strokeC;
+      c.stroke();
+    });
+    const nMir = tiles.filter((t) => t.mirrored).length;
+    $('#mosaic-info').textContent = mosaicOpts.kind === 'hat'
+      ? tiles.length + ' barrets, ' + nMir + ' dels quals reflectits' + (mosaicOpts.colors === 'type' ? ', en blau intens' : '') + '. Sense els reflectits, el barret no pot enrajolar el pla.'
+      : tiles.length + ' espectres, tots de la mateixa mà: l\'espectre enrajola el pla de manera aperiòdica sense cap reflexió.';
+  }
+  function syncMosaicDialog() {
+    for (const b of $$('[data-mosaic]', mosaicDlg)) {
+      const [k, v] = b.dataset.mosaic.split(':');
+      b.classList.toggle('active', String(mosaicOpts[k]) === v);
+      b.setAttribute('aria-pressed', String(String(mosaicOpts[k]) === v));
+    }
+    $('#mosaic-group').checked = mosaicOpts.group;
+    drawMosaicPreview();
+  }
+  function openMosaicDialog() {
+    if (editing) commitText();
+    closeCtxMenu();
+    const sel = selectedEls().find(isTile);
+    const k = sel ? sel.tile : S.style.tile;
+    mosaicOpts.kind = k === 'spectre' ? 'spectre' : 'hat';
+    mosaicDlg.showModal();
+    syncMosaicDialog();
+  }
+  mosaicDlg.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mosaic]');
+    if (!b) return;
+    const [k, v] = b.dataset.mosaic.split(':');
+    mosaicOpts[k] = v;
+    syncMosaicDialog();
+  });
+  $('#mosaic-group').addEventListener('change', (e) => { mosaicOpts.group = e.target.checked; });
+  $('#mosaic-insert').addEventListener('click', (e) => {
+    e.preventDefault();
+    mosaicDlg.close();
+    insertMosaic();
+  });
+  function insertMosaic() {
+    const kind = mosaicOpts.kind;
+    const { tiles, pls } = mosaicTiles();
+    if (!tiles.length) return;
+    // Cada peça, uns 52 px d'amplada a la pantalla, sense passar del 85 % de la vista
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    for (const p of pls) for (const [x, y] of placedOutline(kind, p)) { x1 = Math.min(x1, x); y1 = Math.min(y1, y); x2 = Math.max(x2, x); y2 = Math.max(y2, y); }
+    const z = S.view.zoom;
+    const meanW = pls.reduce((s, p) => s + p.w, 0) / pls.length;
+    let k = 52 / z / meanW;
+    const fit = Math.min((W * 0.85) / ((x2 - x1) * k * z), (H * 0.75) / ((y2 - y1) * k * z));
+    if (fit < 1) k *= fit;
+    const [px, py] = viewCenter();
+    const ox = px - ((x1 + x2) / 2) * k, oy = py - ((y1 + y2) / 2) * k;
+    const gid = mosaicOpts.group ? 'g_' + uid() : null;
+    const els = tiles.map((t, i) => {
+      const p = pls[i];
+      const el = newElement('polygon', 0, 0, { tile: kind });
+      el.w = round2(p.w * k);
+      el.h = round2(p.h * k);
+      el.x = round2(ox + p.cx * k - el.w / 2);
+      el.y = round2(oy + p.cy * k - el.h / 2);
+      el.angle = normAngle(p.angle);
+      if (p.mirror) el.tfx = true;
+      if (mosaicOpts.colors === 'type') {
+        el.fill = mosaicColor(t.label);
+        el.fillStyle = 'solid';
+        el.strokeWidth = 1;
+        if (el.stroke === 'transparent') el.stroke = '#1e1e1e';
+      }
+      if (gid) el.groupIds = [gid].concat(el.groupIds || []);
+      return el;
+    });
+    S.elements.push(...els);
+    if (S.tool !== 'selection') setTool('selection');
+    setSelection(els.map((el) => el.id));
+    commit();
+    toast(tiles.length + (kind === 'hat' ? ' barrets' : ' espectres') + ' sense forats ni encavalcaments' + (gid ? ', agrupats' : '') + '. Es desfà amb Ctrl+Z.');
   }
 
   /* =========================================================

@@ -2,7 +2,16 @@
 
 Totes les versions de Pissarra, de la més nova a la més antiga. Els números segueixen el [versionat semàntic](https://semver.org/lang/ca/): el segon número canvia quan hi ha funcions noves i el tercer, quan hi ha correccions.
 
-## 1.31.0 (actual)
+## 1.33.0 (actual)
+
+- Secció «Gir» al panell: angle exacte amb un control lliscant (0°–359°), un camp per escriure els graus i botons d'angles fixos (0°, 30°, 45°, 60°, 90°, 120°, 180° i 270°).
+
+## 1.32.0
+
+- Monotesel·les aperiòdiques, les «rajoles einstein» (eina J): barret, tortuga i espectre, que es poden reflectir, acolorir i fusionar com qualsevol forma.
+- «Crea un mosaic…»: insereix un fragment d'enrajolat aperiòdic de 30, 100 o 300 barrets o espectres, amb vista prèvia i colors per tipus de peça.
+
+## 1.31.0
 
 - Bloquejar elements (Ctrl+Maj+L, «Accions» o menú contextual): queden fixos i no es poden seleccionar, moure, esborrar ni pintar. Es desbloquegen amb clic dret (o toc llarg) a sobre, o tots alhora des del menú contextual del llenç.
 

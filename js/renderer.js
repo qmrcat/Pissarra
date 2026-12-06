@@ -436,6 +436,10 @@
    */
   function polygonPoints(el) {
     const c = cacheFor(el);
+    if (!c.pp && el.tile && window.PissarraMonotile && PissarraMonotile.isKind(el.tile)) {
+      // Monotesel·la aperiòdica: contorn normalitzat, amb mirall opcional
+      c.pp = PissarraMonotile.norm(el.tile).map(([u, v]) => [(el.tfx ? 1 - u : u) * el.w, (el.tfy ? 1 - v : v) * el.h]);
+    }
     if (!c.pp) {
       const n = clampSides(el.sides);
       const a0 = -Math.PI / 2 + (n % 2 === 0 ? Math.PI / n : 0);

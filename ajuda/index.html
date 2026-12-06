@@ -249,6 +249,7 @@
             <div class="tool"><span class="tool-ic"><svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="13" rx="2.5"/></svg></span><span class="tool-name">Rectangle <span><kbd>R</kbd><kbd>2</kbd></span></span><p>Cantonades rectes o arrodonides. Amb <kbd>Maj</kbd>, un quadrat.</p></div>
             <div class="tool"><span class="tool-ic"><svg viewBox="0 0 24 24"><path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"/></svg></span><span class="tool-name">Rombe <span><kbd>D</kbd><kbd>3</kbd></span></span><p>Per a decisions en diagrames de flux.</p></div>
             <div class="tool"><span class="tool-ic"><svg viewBox="0 0 24 24"><path d="M12.0 3.8L20.4 9.9L17.2 19.7L6.8 19.7L3.6 9.9Z"/></svg></span><span class="tool-name">Polígon <span><kbd>K</kbd></span></span><p>Polígons regulars de 3 a 24 cares. Per defecte, un pentàgon.</p></div>
+            <div class="tool"><span class="tool-ic"><svg viewBox="0 0 24 24"><path d="M7.3 10.6L2.5 7.9L4.1 5.1L10.4 5.1L12.0 7.9L16.8 5.1L21.5 7.9L19.9 10.6L16.8 10.6L16.8 16.1L12.0 18.9L10.4 16.1L7.3 16.1Z"/></svg></span><span class="tool-name">Einstein <span><kbd>J</kbd></span></span><p>Monotesel·les aperiòdiques: barret, tortuga i espectre, i mosaics.</p></div>
             <div class="tool"><span class="tool-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></svg></span><span class="tool-name">El·lipse <span><kbd>O</kbd><kbd>4</kbd></span></span><p>Amb <kbd>Maj</kbd>, un cercle.</p></div>
             <div class="tool"><span class="tool-ic"><svg viewBox="0 0 24 24"><path d="M5 19L19 5M10.5 5H19v8.5"/></svg></span><span class="tool-name">Fletxa <span><kbd>A</kbd><kbd>5</kbd></span></span><p>S'enganxa a les formes i les segueix quan les mous.</p></div>
             <div class="tool"><span class="tool-ic"><svg viewBox="0 0 24 24"><path d="M5 19L19 5"/></svg></span><span class="tool-name">Línia <span><kbd>L</kbd><kbd>6</kbd></span></span><p>Recta o corba (afegint-hi punts). Amb <kbd>Maj</kbd>, angles de 15°.</p></div>
@@ -268,6 +269,20 @@
           <h3>Formes: rectangles, rombes, el·lipses i polígons</h3>
           <p>Arrossega per dibuixar-les; amb <kbd>Maj</kbd> mantens les proporcions (quadrat, cercle, polígon regular). Totes poden tenir fons, emplenat, ombra, fletxes enganxades i es poden fusionar entre elles.</p>
           <p>En triar el <strong>polígon</strong>, el panell mostra «Cares del polígon»: botons per a 3, 4, 5, 6 i 8 cares i un camp per escriure'n de 3 a 24. L'últim nombre que tries es recorda. Amb un polígon seleccionat, canviar les cares el redibuixa.</p>
+        </article>
+
+        <article class="topic" id="einstein">
+          <h3>Monotesel·les aperiòdiques: les «rajoles einstein»</h3>
+          <p class="where">Eina <b>Einstein</b> · <kbd>J</kbd> · Panell · <b>Peça aperiòdica</b></p>
+          <p>Són peces amb què es pot cobrir tot el pla sense forats ni encavalcaments, però <strong>sense que el dibuix es repeteixi mai</strong>. Les van descobrir David Smith, Joseph Samuel Myers, Craig S. Kaplan i Chaim Goodman-Strauss el 2023. Les tres tenen els mateixos angles; només canvia la longitud de les arestes:</p>
+          <ul>
+            <li><strong>Barret</strong>: necessita algunes còpies <strong>reflectides</strong> (més o menys 1 de cada 8) per poder enrajolar el pla.</li>
+            <li><strong>Tortuga</strong>: la germana del barret, amb les arestes llargues i curtes intercanviades.</li>
+            <li><strong>Espectre</strong>: enrajola el pla <strong>sense cap reflexió</strong>.</li>
+          </ul>
+          <p>Un clic crea una peça; arrossegant, en tries la mida, i amb <kbd>Maj</kbd> manté les proporcions naturals. Per fer-ne la versió reflectida, <strong>inverteix-la</strong> (<kbd>Maj</kbd>+<kbd>H</kbd>). Funcionen com qualsevol forma: colors, emplenat, ombra, colors per costat, fletxes enganxades, fusionar…</p>
+          <p><strong>Crea un mosaic…</strong> (al mateix panell) insereix un fragment d'enrajolat de 30, 100 o 300 barrets o espectres, amb vista prèvia. Amb «Per tipus», cada peça té el color del seu grup (els barrets reflectits, en blau intens). Les peces arriben agrupades i seleccionades.</p>
+          <div class="callout"><span class="c-label">Truc</span><p>Prova d'encaixar peces soltes a mà amb «Ajunta per la forma»: és la millor manera de veure per què costa tant que no quedin forats.</p></div>
         </article>
 
         <article class="topic" id="llapis">
@@ -385,6 +400,9 @@
           <h3>Girar i invertir</h3>
           <p>Arrossega la <strong>nansa rodona</strong> de sobre la selecció per girar-la (amb <kbd>Maj</kbd>, en passos de 15°; s'enganxa suaument als angles rectes). També pots girar 90° amb <kbd>Maj</kbd>+<kbd>R</kbd> (dreta) i <kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>R</kbd> (esquerra).</p>
           <p><strong>Invertir</strong> horitzontalment (<kbd>Maj</kbd>+<kbd>H</kbd>) o verticalment (<kbd>Maj</kbd>+<kbd>V</kbd>) fa un mirall respecte al centre de la selecció. El text es manté llegible.</p>
+          <p class="where">Panell · <b>Gir</b></p>
+          <p>Per posar un <strong>angle exacte</strong>, fes servir el <strong>control lliscant</strong> (de 0° a 359°), escriu els graus al camp del costat o prem un dels <strong>angles fixos</strong>: 0°, 30°, 45°, 60°, 90°, 120°, 180° i 270°. Els graus van en el sentit de les agulles del rellotge. Amb diversos elements, l'angle és el del primer i tots giren el mateix al voltant del centre de la selecció.</p>
+          <div class="callout"><span class="c-label">Truc</span><p>Els angles de 30° i 60° són els que fan encaixar els barrets, els espectres i els hexàgons.</p></div>
         </article>
 
         <article class="topic" id="capes">
@@ -752,6 +770,7 @@
                 <tr><td>Rectangle</td><td><kbd>R</kbd> o <kbd>2</kbd></td></tr>
                 <tr><td>Rombe</td><td><kbd>D</kbd> o <kbd>3</kbd></td></tr>
                 <tr><td>Polígon</td><td><kbd>K</kbd></td></tr>
+                <tr><td>Monotesel·la aperiòdica (einstein)</td><td><kbd>J</kbd></td></tr>
                 <tr><td>El·lipse</td><td><kbd>O</kbd> o <kbd>4</kbd></td></tr>
                 <tr><td>Fletxa</td><td><kbd>A</kbd> o <kbd>5</kbd></td></tr>
                 <tr><td>Línia</td><td><kbd>L</kbd> o <kbd>6</kbd></td></tr>

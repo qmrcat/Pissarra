@@ -193,6 +193,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.0 3.8L20.4 9.9L17.2 19.7L6.8 19.7L3.6 9.9Z"/></svg>
           <span class="kbd">K</span>
         </button>
+        <button type="button" class="tool-btn" data-tool="monotile" aria-pressed="false" title="Einstein: monotesel·la aperiòdica (barret, tortuga o espectre) — J">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.3 10.6L2.5 7.9L4.1 5.1L10.4 5.1L12.0 7.9L16.8 5.1L21.5 7.9L19.9 10.6L16.8 10.6L16.8 16.1L12.0 18.9L10.4 16.1L7.3 16.1Z"/></svg>
+          <span class="kbd">J</span>
+        </button>
         <button type="button" class="tool-btn" data-tool="ellipse" aria-pressed="false" title="El·lipse — O o 4">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/></svg>
           <span class="kbd">4</span>
@@ -280,6 +284,26 @@
           </label>
         </div>
       </section>
+      <section class="prop" data-prop="rotation">
+        <h3>Gir</h3>
+        <div class="rot-row">
+          <input type="range" id="rot-range" min="0" max="359" step="1" value="0" list="rot-ticks" aria-label="Angle de gir, en graus">
+          <label class="rot-num" title="Angle de gir, en graus (en el sentit de les agulles del rellotge)">
+            <input type="number" id="rot-input" min="0" max="359" step="1" inputmode="numeric" aria-label="Angle de gir, en graus"><span aria-hidden="true">°</span>
+          </label>
+        </div>
+        <datalist id="rot-ticks"><option value="0"></option><option value="45"></option><option value="90"></option><option value="135"></option><option value="180"></option><option value="225"></option><option value="270"></option><option value="315"></option></datalist>
+        <div class="seg seg-text rot-presets" role="group" aria-label="Angles fixos">
+          <button type="button" data-angle="0" title="Gira fins a 0°">0°</button>
+          <button type="button" data-angle="30" title="Gira fins a 30°">30°</button>
+          <button type="button" data-angle="45" title="Gira fins a 45°">45°</button>
+          <button type="button" data-angle="60" title="Gira fins a 60°">60°</button>
+          <button type="button" data-angle="90" title="Gira fins a 90°">90°</button>
+          <button type="button" data-angle="120" title="Gira fins a 120°">120°</button>
+          <button type="button" data-angle="180" title="Gira fins a 180°">180°</button>
+          <button type="button" data-angle="270" title="Gira fins a 270°">270°</button>
+        </div>
+      </section>
 
       <section class="prop" data-prop="sides">
         <h3>Cares del polígon</h3>
@@ -295,6 +319,18 @@
             <input type="number" id="sides-input" min="3" max="24" step="1" inputmode="numeric" aria-label="Nombre de cares del polígon">
           </label>
         </div>
+      </section>
+      <section class="prop" data-prop="tile">
+        <h3>Peça aperiòdica</h3>
+        <div class="seg seg-tile" data-key="tile">
+          <button type="button" data-value="hat" title="Barret — Tile(1, √3): necessita peces reflectides per enrajolar el pla"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.3 10.6L2.5 7.9L4.1 5.1L10.4 5.1L12.0 7.9L16.8 5.1L21.5 7.9L19.9 10.6L16.8 10.6L16.8 16.1L12.0 18.9L10.4 16.1L7.3 16.1Z"/></svg><span>Barret</span></button>
+          <button type="button" data-value="turtle" title="Tortuga — Tile(√3, 1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.9 11.3L2.5 9.9L4.9 5.8L14.4 5.8L16.8 9.9L19.1 8.6L21.5 9.9L19.1 14.1L14.4 14.1L14.4 16.8L12.0 18.2L9.6 14.1L4.9 14.1Z"/></svg><span>Tortuga</span></button>
+          <button type="button" data-value="spectre" title="Espectre — Tile(1, 1): enrajola el pla sense reflexions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.0 9.0L10.0 9.0L12.0 5.5L15.5 7.5L15.5 11.5L19.5 11.5L21.5 15.0L18.0 17.0L14.5 15.0L12.5 18.5L4.5 18.5L2.5 15.0L6.0 13.0Z"/></svg><span>Espectre</span></button>
+        </div>
+        <button type="button" class="mosaic-btn" data-action="mosaic" title="Insereix un fragment d'enrajolat aperiòdic de barrets o d'espectres">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5l4-2.3 4 2.3v4.6l-4 2.3-4-2.3zM12.5 13.1l4-2.3 4 2.3v4.6l-4 2.3-4-2.3zM11.5 4.4l4-2.3 4 2.3"/></svg>
+          <span>Crea un mosaic…</span>
+        </button>
       </section>
 
       <section class="prop" data-prop="sideStrokes">
@@ -716,6 +752,7 @@
             <dt>Text</dt><dd><kbd>T</kbd> <kbd>8</kbd></dd>
             <dt>Pòsit</dt><dd><kbd>N</kbd></dd>
             <dt>Polígon</dt><dd><kbd>K</kbd></dd>
+            <dt>Monotesel·la aperiòdica (einstein)</dt><dd><kbd>J</kbd></dd>
             <dt>Marc (diapositiva)</dt><dd><kbd>F</kbd></dd>
             <dt>Imatge</dt><dd><kbd>9</kbd></dd>
             <dt>Goma</dt><dd><kbd>E</kbd> <kbd>0</kbd></dd>
@@ -804,6 +841,44 @@
     </form>
   </dialog>
 
+  <!-- Mosaic aperiòdic de monotesel·les -->
+  <dialog id="mosaic-dialog" aria-labelledby="mosaic-title">
+    <form method="dialog" class="dlg">
+      <div class="dlg-head">
+        <h2 id="mosaic-title">Mosaic aperiòdic</h2>
+        <button class="icon-btn" value="close" title="Tanca" aria-label="Tanca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="mosaic-preview"><canvas id="mosaic-preview"></canvas></div>
+      <p class="mosaic-info" id="mosaic-info"></p>
+      <div class="mosaic-options">
+        <div class="mosaic-row"><span>Peça</span>
+          <div class="seg seg-text" role="group" aria-label="Peça">
+            <button type="button" data-mosaic="kind:hat">Barret</button>
+            <button type="button" data-mosaic="kind:spectre">Espectre</button>
+          </div>
+        </div>
+        <div class="mosaic-row"><span>Mida</span>
+          <div class="seg seg-text" role="group" aria-label="Nombre de peces">
+            <button type="button" data-mosaic="size:s">30 peces</button>
+            <button type="button" data-mosaic="size:m">100</button>
+            <button type="button" data-mosaic="size:l">300</button>
+          </div>
+        </div>
+        <div class="mosaic-row"><span>Colors</span>
+          <div class="seg seg-text" role="group" aria-label="Colors">
+            <button type="button" data-mosaic="colors:type">Per tipus</button>
+            <button type="button" data-mosaic="colors:style">Estil actual</button>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="mosaic-group" checked> Agrupa les peces</label>
+      </div>
+      <div class="dlg-actions">
+        <button class="btn" value="cancel">Cancel·la</button>
+        <button type="button" class="btn primary" id="mosaic-insert">Insereix</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="new-dialog" aria-labelledby="new-title">
     <form method="dialog" class="dlg dlg-small">
       <h2 id="new-title" class="new-title">Nova pissarra</h2>
@@ -848,6 +923,7 @@
 
   <script src="js/version.js"></script>
   <script src="js/lib/polygon-clipping.min.js"></script>
+  <script src="js/monotile.js"></script>
   <script src="js/sketch.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/app.js"></script>

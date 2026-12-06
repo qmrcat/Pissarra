@@ -2,7 +2,7 @@
 
 Una pissarra blanca virtual inspirada en [Excalidraw](https://excalidraw.com), per fer esbossos, diagrames i esquemes amb aspecte de dibuix fet a mà.
 
-**Versió actual: 1.31.0** · [Registre de canvis](CHANGELOG.md)
+**Versió actual: 1.33.0** · [Registre de canvis](CHANGELOG.md)
 
 Està feta amb **HTML, CSS i JavaScript purs**: sense frameworks i sense cap pas de compilació. L'única llibreria és [polygon-clipping](https://github.com/mfogel/polygon-clipping) (llicència MIT), inclosa dins del projecte, per fusionar formes; l'única cosa externa, opcional, és una lletra de Google Fonts. Només cal obrir `index.html` al navegador.
 
@@ -12,6 +12,14 @@ Està feta amb **HTML, CSS i JavaScript purs**: sense frameworks i sense cap pas
 
 **Dibuix**
 - Rectangles (cantonades rectes o arrodonides), rombes i el·lipses.
+- **Monotesel·les aperiòdiques, les «rajoles einstein»** (eina `J`): peces amb què es pot enrajolar el pla sense forats ni encavalcaments, però mai de manera periòdica (el patró no es repeteix mai). Són de la família Tile(a,b) descoberta per David Smith, Joseph Samuel Myers, Craig S. Kaplan i Chaim Goodman-Strauss (2023); totes tenen els mateixos angles i només canvia la longitud de les arestes:
+  - **Barret** (*hat*, Tile(1, √3)): un polikite de 8 estels. Només enrajola el pla si també es fan servir barrets **reflectits** (en un enrajolat gran, aproximadament 1 de cada 7,85).
+  - **Tortuga** (*turtle*, Tile(√3, 1)): un polikite de 10 estels, amb la mateixa propietat.
+  - **Espectre** (*spectre*, Tile(1, 1)): enrajola el pla de manera aperiòdica **sense reflexions**.
+  
+  En triar l'eina, la secció **«Peça aperiòdica»** del panell permet triar-ne una (amb una peça seleccionada, la canvia mantenint l'amplada i el centre). Un clic en crea una de 160 px d'amplada; arrossegant, de la mida que vulguis, i amb `Maj`, amb les seves proporcions naturals. Per obtenir-ne la versió reflectida, **inverteix-la** (`Maj+H`). Són polígons com els altres: tenen fons, emplenat, traç «a mà», ombra, colors per costat (13 costats), s'hi enganxen fletxes, es poden fusionar i «Ajunta per la forma» les fa encaixar.
+  - **Crea un mosaic…** (al mateix panell) insereix un fragment d'enrajolat aperiòdic de **barrets** o d'**espectres**, de 30, 100 o 300 peces, amb una vista prèvia. Els barrets es generen amb la construcció per metapeces H, T, P i F i els espectres, per substitució, seguint els algorismes publicats per Craig S. Kaplan. Amb «Per tipus», cada peça té el color del seu grup (els barrets reflectits, en blau intens); amb «Estil actual», el fons i el traç del panell. Les peces s'insereixen **agrupades** (opcional) i seleccionades, al centre de la pantalla; es desfà amb `Ctrl+Z`.
+  - Els fragments que genera s'han comprovat amb mostreig fi: cap encavalcament i cap forat, i la proporció de barrets reflectits coincideix amb la teòrica. No hi ha mosaic de tortugues.
 - **Colors per costat** a les figures geomètriques (polígons, rombes i rectangles de cantonades rectes): amb una sola figura seleccionada, la secció **«Costats»** del panell en mostra un dibuix petit. Toca un costat o diversos (o «Tots») i el color que triïs a «Traç» (paleta o selector) s'aplica **només a aquests costats**; el quadre ratllat de «Traç» els **treu la línia**. Els costats triats es remarquen al llenç. Amb «Cap» tornes a canviar el traç de tota la figura, i «Restableix» posa tots els costats del color de la figura. Els colors es mantenen en girar, redimensionar, invertir (cada costat va al seu mirall) i en canviar el nombre de cares; surten a les exportacions PNG i SVG.
 - **Polígons regulars** (`K`): en triar l'eina, el panell mostra «Cares del polígon», amb botons per a 3, 4, 5, 6 i 8 cares i un camp per escriure'n de 3 a 24. **Per defecte, 5 cares (un pentàgon)**; l'últim nombre triat es recorda per als següents. La primera vegada que tries l'eina, un avís recorda on es canvia. Arrossegant es dibuixa ajustat a la caixa i amb `Maj`, amb proporcions iguals. Amb un polígon seleccionat, canviar les cares el redibuixa (es desfà amb `Ctrl+Z`). Tenen fons, emplenat, gruix, traç «a mà», ombra, s'hi poden enganxar fletxes (que n'agafen el contorn real), es poden fusionar i pintar amb el pot.
 - Fletxes i línies; es poden corbar afegint punts intermedis.
@@ -54,6 +62,7 @@ Està feta amb **HTML, CSS i JavaScript purs**: sense frameworks i sense cap pas
 - Selecció individual, múltiple (Maj + clic) o per àrea.
 - Moure, canviar la mida (amb Maj per mantenir les proporcions) i editar els punts de línies i fletxes.
 - **Girar** qualsevol element o selecció amb la nansa rodona (amb Maj, en passos de 15°; s'enganxa suaument als angles rectes) o en passos de 90° amb els botons.
+- **Angle exacte** (secció **«Gir»** del panell, sota «Mida»): un **control lliscant** de 0° a 359° (amb marques cada 45°), un **camp** per escriure els graus i **botons d'angles fixos**: 0°, 30°, 45°, 60°, 90°, 120°, 180° i 270° (els de 30° i 60° van bé per encaixar monotesel·les i hexàgons). Els graus es compten en el sentit de les agulles del rellotge. Amb un element, és el seu angle; amb diversos elements o un grup, és l'angle del primer i tots giren el mateix al voltant del centre de la selecció. Mentre arrossegues el control, el dibuix gira en directe i, en deixar-lo anar, queda com un sol pas de l'historial (`Ctrl+Z` el desfà). Les fletxes enganxades segueixen els elements. Els marcs no es poden girar, i en aquest cas la secció no surt.
 - **Invertir** horitzontalment o verticalment, respecte al centre de la selecció. Les línies, fletxes, traços de llapis i imatges es reflecteixen; el text es manté llegible.
 - Desfer i refer, copiar, retallar, enganxar i duplicar (també Alt + arrossegar).
 - **Mida a mà** (secció «Mida» del panell, amb alguna cosa seleccionada): escriu l'**amplada** i l'**alçada** en píxels (al 100 % de zoom) i prem `Retorn` (o surt del camp; `Esc` ho desfà). El botó de la cadena, entre tots dos camps, **manté les proporcions** (i es recorda).
@@ -196,6 +205,7 @@ A **Desa a… → Enllaç per compartir → Crea l'enllaç** s'obté un enllaç 
 | Rectangle | `R` o `2` |
 | Rombe | `D` o `3` |
 | Polígon | `K` |
+| Monotesel·la aperiòdica (barret, tortuga o espectre) | `J` |
 | El·lipse | `O` o `4` |
 | Fletxa | `A` o `5` |
 | Línia | `L` o `6` |
@@ -295,6 +305,7 @@ pissarra/
 ├── css/
 │   └── styles.css    Estils, temes clar i fosc, disseny adaptable
 ├── js/
+│   ├── monotile.js   Monotesel·les aperiòdiques (barret, tortuga, espectre) i generació de mosaics
 │   ├── lib/
 │   │   ├── polygon-clipping.min.js      Operacions entre polígons (unió, resta…), v0.15.7
 │   │   └── polygon-clipping.LICENSE.md  La seva llicència (MIT)
@@ -336,7 +347,7 @@ Els dibuixos es desen en JSON:
 }
 ```
 
-Tipus d'element: `rectangle`, `ellipse`, `diamond`, `polygon` (amb `sides`, de 3 a 24), amb `sideStrokes` opcional als polígons, rombes i rectangles (un color, `transparent` o `null` per costat), `line`, `arrow`, `freedraw`, `text`, `note` (pòsit), `image` (amb `themed: true` si ve de «Converteix en imatge»), `path` (forma fusionada: `polys` és una llista de polígons amb forats, en coordenades 0–1 de la caixa de l'element) i `frame` (marc, amb `name`; l'ordre de les diapositives és l'ordre dels marcs a la llista). Qualsevol element pot tenir `"shadow": 1` (ombra suau) o `2` (marcada) , `"link": "https://…"` (enllaç) i `"locked": true` (bloquejat); si no en té, no porta el camp.
+Tipus d'element: `rectangle`, `ellipse`, `diamond`, `polygon` (amb `sides`, de 3 a 24; si és una monotesel·la, `"tile": "hat" | "turtle" | "spectre"` i, si està reflectida, `"tfx": true` i/o `"tfy": true`), amb `sideStrokes` opcional als polígons, rombes i rectangles (un color, `transparent` o `null` per costat), `line`, `arrow`, `freedraw`, `text`, `note` (pòsit), `image` (amb `themed: true` si ve de «Converteix en imatge»), `path` (forma fusionada: `polys` és una llista de polígons amb forats, en coordenades 0–1 de la caixa de l'element) i `frame` (marc, amb `name`; l'ordre de les diapositives és l'ordre dels marcs a la llista). Qualsevol element pot tenir `"shadow": 1` (ombra suau) o `2` (marcada) , `"link": "https://…"` (enllaç) i `"locked": true` (bloquejat); si no en té, no porta el camp.
 
 ---
 
