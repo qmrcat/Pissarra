@@ -298,6 +298,27 @@
           <div class="callout"><span class="c-label">Truc</span><p>Amb totes dues eines, l'element que es pintarà o del qual agafaràs el color es ressalta en passar-hi per sobre.</p></div>
         </article>
 
+        <article class="topic" id="mosaic-elements">
+          <h3>Repetir un element en mosaic</h3>
+          <p class="where">Selecció · <b>Accions</b> (botó de la quadrícula) · o menú contextual · <b>Mosaic…</b></p>
+          <p>Repeteix l'element, el grup o la selecció en <strong>files i columnes</strong>. Tries quantes <strong>files</strong> i <strong>columnes</strong> vols, l'<strong>espai</strong> entre peces i la <strong>disposició</strong>, i ho veus a la vista prèvia abans de crear-lo:</p>
+          <ul>
+            <li><strong>Graella</strong>: files i columnes alineades.</li>
+            <li><strong>Maó</strong>: cada fila desplaçada mitja peça.</li>
+            <li><strong>Encaixat</strong> (només si la forma ho permet): triangles alternats, hexàgons en bresca, rombes encaixats o cercles al portell.</li>
+          </ul>
+          <p>L'original queda com a primera peça i, si deixes marcat «Agrupa el mosaic», tot queda en un grup. Es desfà amb <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</p>
+          <div class="callout"><span class="c-label">Truc</span><p>Fes un hexàgon amb fons (eina Polígon, 6 cares) i crea un mosaic: les peces encaixen soles, sense espai, com una bresca.</p></div>
+        </article>
+
+        <article class="topic" id="retallar">
+          <h3>Retallar una imatge (o un element)</h3>
+          <p class="where">Imatge seleccionada · <b>doble clic</b> · <kbd>Retorn</kbd> · <b>Accions</b> · menú contextual · <b>Retalla</b></p>
+          <p>Surt un requadre amb <strong>nanses a les cantonades i als costats</strong>. Arrossega-les per tallar la imatge per l'esquerra, la dreta, dalt o baix; amb <kbd>Maj</kbd> a una cantonada, mantens les proporcions. El que queda fora es veu esvaït, i arrossegant per dins mous el requadre per triar quina part es veu.</p>
+          <p>Acaba amb <strong>Fet</strong>, <kbd>Retorn</kbd>, <kbd>Esc</kbd> o un clic fora. El retall no esborra res: amb <strong>Restableix</strong> (o «Restableix el retall» del menú contextual) tornes a veure tota la imatge, quan vulguis.</p>
+          <p>Per retallar <strong>qualsevol altre element</strong> o una selecció, «Retalla (com a imatge)» primer el converteix en imatge i després el pots retallar; <kbd>Ctrl</kbd>+<kbd>Z</kbd> ho desfà.</p>
+        </article>
+
         <article class="topic" id="imatges">
           <h3>Imatges</h3>
           <p>Insereix-les amb el botó (<kbd>9</kbd>), arrossegant un fitxer a la pissarra o enganxant-les del porta-retalls (<kbd>Ctrl</kbd>+<kbd>V</kbd>). Es poden moure, redimensionar, girar, invertir, posar-hi ombra i enganxar-hi fletxes.</p>
@@ -337,11 +358,25 @@
           <h3>Emplenat, gruix, traç i opacitat</h3>
           <ul>
             <li><strong>Emplenat</strong>: ratllat, quadriculat o sòlid.</li>
-            <li><strong>Gruix</strong> del traç i <strong>estil</strong>: continu, discontinu o puntejat.</li>
-            <li><strong>Traç «a mà»</strong>: net, natural o desmanegat. Cada element té el seu propi tremolor, que no canvia quan el mous.</li>
+            <li><strong>Gruix</strong> del traç: prim, mitjà o gruixut, o escriu els píxels exactes al camp del costat (de 0,5 a 100). Amb <kbd>Retorn</kbd> es confirma.</li>
+            <li><strong>Estil</strong> del traç: continu, discontinu o puntejat.</li>
+            <li><strong>Traç «a mà»</strong>: net, natural o desmanegat, o escriu un valor de 0 a 10 al camp del costat (com més alt, més tremola). Cada element té el seu propi tremolor, que no canvia quan el mous.</li>
             <li><strong>Cantonades</strong> rectes o arrodonides als rectangles.</li>
             <li><strong>Opacitat</strong> de l'element.</li>
           </ul>
+        </article>
+
+        <article class="topic" id="imatge-fons-element">
+          <h3>Omplir una forma amb una imatge</h3>
+          <p class="where">Selecciona la forma · Panell · <b>Imatge de fons</b> · o menú contextual</p>
+          <p>Rectangles, el·lipses, rombes, polígons (també els barrets i els espectres), formes fusionades i traços de llapis tancats es poden <strong>omplir amb una imatge</strong>, retallada amb la seva forma. Prem <strong>Tria una imatge…</strong> i, després, tria com s'ajusta:</p>
+          <ul>
+            <li><strong>Cobreix</strong>: omple tota la forma i retalla el que sobra (per defecte).</li>
+            <li><strong>Ajusta</strong>: es veu tota la imatge, i al voltant, el color de fons.</li>
+            <li><strong>Estira</strong>: ocupa tota la caixa, encara que es deformi.</li>
+            <li><strong>Mosaic</strong>: la imatge es repeteix; el control <strong>Mida</strong> fa les rajoles més petites o més grans.</li>
+          </ul>
+          <p>La imatge gira i canvia de mida amb la forma. Amb el botó de la paperera (o «Treu la imatge de fons») la treus. Surt a les exportacions PNG i SVG i es copia, es desa i es comparteix amb el dibuix.</p>
         </article>
 
         <article class="topic" id="ombres">
@@ -544,6 +579,18 @@
             <li>També s'enganxen als elements <strong>bloquejats</strong>, que no es mouen.</li>
             <li>Per <strong>desenganxar</strong> un extrem, arrossega'l fora de l'element. Els extrems enganxats es veuen plens.</li>
             <li>Duplicar o copiar elements i fletxes junts manté les unions entre les còpies.</li>
+          </ul>
+        </article>
+
+        <article class="topic" id="fletxes-angle">
+          <h3>Fletxes en angle recte, que esquiven els elements</h3>
+          <p class="where">Eina Fletxa o Línia · Panell · <b>Traçat</b> · <b>En angle</b></p>
+          <p>Amb el traçat <strong>En angle</strong>, la fletxa fa només trams <strong>horitzontals i verticals</strong> i busca sola un camí que <strong>passa pel costat dels altres elements</strong> en lloc de travessar-los, amb els mínims girs possibles. És l'ideal per a diagrames de flux i esquemes.</p>
+          <ul>
+            <li>Enganxada a un element, en surt i hi arriba <strong>perpendicular</strong> a la vora, pel costat que mira cap a l'altre extrem (o pel costat on l'has deixada).</li>
+            <li>Si mous els elements, el camí <strong>es torna a calcular</strong>.</li>
+            <li>Només es mouen els dos extrems; els girs els posa ella.</li>
+            <li>Amb una fletxa seleccionada pots passar de <strong>Recte</strong> a <strong>En angle</strong> i al revés.</li>
           </ul>
         </article>
 
@@ -795,6 +842,7 @@
                 <tr><td>Invertir horitzontalment / verticalment</td><td><kbd>Maj</kbd>+<kbd>H</kbd> / <kbd>Maj</kbd>+<kbd>V</kbd></td></tr>
                 <tr><td>Agrupar / Desagrupar</td><td><kbd>Ctrl</kbd>+<kbd>G</kbd> / <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>G</kbd></td></tr>
                 <tr><td>Editar el text seleccionat</td><td><kbd>Retorn</kbd></td></tr>
+                <tr><td>Retallar la imatge seleccionada</td><td><kbd>Retorn</kbd> o doble clic (acabar: <kbd>Retorn</kbd> o <kbd>Esc</kbd>)</td></tr>
                 <tr><td>Acabar d'escriure</td><td><kbd>Esc</kbd> o <kbd>Ctrl</kbd>+<kbd>Retorn</kbd></td></tr>
                 <tr><td>Proporcions fixes / angles de 15°</td><td>Mantenir <kbd>Maj</kbd> mentre dibuixes</td></tr>
                 <tr><td>Dibuixar sense enganxar la fletxa</td><td>Mantenir <kbd>Ctrl</kbd></td></tr>
@@ -856,7 +904,7 @@
         <article class="topic" id="limits">
           <h3>El que encara no fa</h3>
           <ul>
-            <li>Les fletxes enganxades van en línia recta: no esquiven altres elements ni fan angles rectes automàtics.</li>
+            <li>Les fletxes en angle recte es recalculen quan es mouen els seus extrems o els elements on estan enganxades, però no quan un altre element es posa al mig del camí.</li>
             <li>El text no s'ajusta sol dins d'una forma (fes servir un pòsit si vols text que salti de línia).</li>
             <li>No hi ha col·laboració en temps real.</li>
             <li>La importació de fitxers de l'Excalidraw és bàsica: s'ignoren els textos lligats a formes i els marcs.</li>

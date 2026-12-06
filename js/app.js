@@ -42,6 +42,7 @@
   let ctxLockedIds = []; // element bloquejat on s'ha obert el menú contextual
   let lockTipShown = false;
   let rotSess = null; // gir en curs amb el control lliscant del panell «Gir»
+  let cropSess = null; // retall d'una imatge en curs
   /** Gira el punt (x, y) un angle a (radians) al voltant de (cx, cy). */
   const rotPt = (x, y, cx, cy, a) => {
     const c = Math.cos(a), s = Math.sin(a), dx = x - cx, dy = y - cy;
@@ -66,6 +67,9 @@
   const LINEAR = new Set(['line', 'arrow']);
   const CREATE_TOOLS = new Set(['rectangle', 'ellipse', 'diamond', 'polygon', 'monotile', 'line', 'arrow', 'freedraw', 'text', 'note', 'frame']);
   const MT = window.PissarraMonotile;
+  // Elements que poden tenir una imatge de fons (retallada amb la seva forma)
+  const FILL_IMG = new Set(['rectangle', 'ellipse', 'diamond', 'polygon', 'path', 'freedraw']);
+  const FILL_FITS = ['cover', 'contain', 'stretch', 'tile'];
   const isTile = (el) => !!(el && el.type === 'polygon' && el.tile);
   const NOTE_SIZE = 200; // mida d'un pòsit nou creat amb un clic
   const NOTE_MIN = 40;
@@ -81,6 +85,7 @@
     strokeWidth: ['rectangle', 'ellipse', 'diamond', 'polygon', 'path', 'line', 'arrow', 'freedraw'],
     strokeStyle: ['rectangle', 'ellipse', 'diamond', 'polygon', 'path', 'line', 'arrow'],
     roughness: ['rectangle', 'ellipse', 'diamond', 'polygon', 'path', 'line', 'arrow'],
+    arrowType: ['line', 'arrow'],
     sideStrokes: ['rectangle', 'diamond', 'polygon'],
     roundness: ['rectangle'],
     arrowheads: ['line', 'arrow'],
@@ -132,7 +137,7 @@
     style: {
       stroke: '#1e1e1e', fill: 'transparent', fillStyle: 'hachure', strokeWidth: 2,
       strokeStyle: 'solid', roughness: 1, opacity: 100, roundness: 'round',
-      arrowheads: 'end', fontSize: 20, fontFamily: 'hand', textAlign: 'left',
+      arrowheads: 'end', arrowType: 'straight', fontSize: 20, fontFamily: 'hand', textAlign: 'left',
       lastStroke: '#1e1e1e',
       lockRatio: false, // «Mida»: mantenir les proporcions en escriure l'amplada o l'alçada
       shadow: 0, // ombra dels elements nous: 0 cap, 1 suau, 2 marcada
@@ -157,6 +162,12 @@
   let W = 0, H = 0, DPR = 1;
 
   const bump = (el) => { el.version = (el.version || 0) + 1; };
+  /** Gruix del traç: de 0,5 a 100 px, en passos de 0,1. */
+  // Propietats amb un camp numèric al panell, a més dels botons: [clau, camp, límits]
+  const NUM_PROPS = [['strokeWidth', '#sw-input', (v) => clampSW(v)], ['roughness', '#rough-input', (v) => clampRough(v)]];
+  /** Traç a mà: de 0 (net) a 10, en passos de 0,1. */
+  const clampRough = (v) => { const n = +v; return Number.isFinite(n) ? Math.round(clamp(n, 0, 10) * 10) / 10 : 1; };
+  const clampSW = (v) => { const n = +v; return Number.isFinite(n) && n > 0 ? Math.round(clamp(n, 0.5, 100) * 10) / 10 : 2; };
   const byId = (id) => S.elements.find((e) => e.id === id);
   const selectedEls = () => S.elements.filter((e) => S.selected.has(e.id));
   const stripPrivate = (k, v) => (k.charAt(0) === '_' ? undefined : v);
@@ -279,8 +290,16 @@
     out.angle = normAngle(+out.angle || 0);
     out.groupIds = Array.isArray(out.groupIds) ? out.groupIds.filter((g) => typeof g === 'string' && g) : [];
     if ((LINEAR.has(out.type) || out.type === 'freedraw') && out.angle) bakeAngle(out);
-    if (out.type === 'image') { out.flipX = !!out.flipX; out.flipY = !!out.flipY; out.themed = !!out.themed; if (!out.themed) delete out.themed; }
-    else { delete out.flipX; delete out.flipY; delete out.themed; }
+    if (out.type === 'image') {
+      out.flipX = !!out.flipX; out.flipY = !!out.flipY; out.themed = !!out.themed; if (!out.themed) delete out.themed;
+      // Retall: fraccions de la imatge original
+      const c = out.crop;
+      if (c && [c.x, c.y, c.w, c.h].every(Number.isFinite) && c.w > 0 && c.h > 0) {
+        const x = clamp(c.x, 0, 1), y = clamp(c.y, 0, 1);
+        out.crop = { x, y, w: clamp(c.w, 0.0005, 1 - x), h: clamp(c.h, 0.0005, 1 - y) };
+        if (out.crop.x < 1e-6 && out.crop.y < 1e-6 && out.crop.w > 1 - 1e-6 && out.crop.h > 1 - 1e-6) delete out.crop;
+      } else delete out.crop;
+    } else { delete out.flipX; delete out.flipY; delete out.themed; delete out.crop; }
     if (out.type === 'path') {
       // Polígons amb forats, en coordenades 0–1 de la caixa de l'element
       const okPt = (p) => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]);
@@ -300,11 +319,23 @@
       } else delete out[k];
     }
     if (LINEAR.has(out.type) && !out.arrowheads) out.arrowheads = out.type === 'arrow' ? 'end' : 'none';
+    if (LINEAR.has(out.type)) out.arrowType = out.arrowType === 'elbow' ? 'elbow' : 'straight';
+    else delete out.arrowType;
     if (out.link != null) {
       const u = sanitizeUrl(out.link);
       if (u) out.link = u; else delete out.link;
     }
     if (out.locked) out.locked = true; else delete out.locked;
+    if (out.strokeWidth != null) out.strokeWidth = clampSW(out.strokeWidth);
+    if (out.roughness != null) out.roughness = clampRough(out.roughness);
+    const fi = out.fillImage;
+    if (FILL_IMG.has(out.type) && fi && typeof fi === 'object' && typeof fi.fileId === 'string' && fi.fileId) {
+      out.fillImage = {
+        fileId: fi.fileId,
+        fit: FILL_FITS.includes(fi.fit) ? fi.fit : 'cover',
+        scale: clamp(Math.round(+fi.scale) || 100, 10, 400),
+      };
+    } else delete out.fillImage;
     return out;
   }
 
@@ -318,7 +349,10 @@
 
   function usedFiles(els) {
     const out = {};
-    for (const el of els) if (el.type === 'image' && files[el.fileId]) out[el.fileId] = files[el.fileId];
+    for (const el of els) {
+      if (el.type === 'image' && files[el.fileId]) out[el.fileId] = files[el.fileId];
+      if (el.fillImage && files[el.fillImage.fileId]) out[el.fillImage.fileId] = files[el.fillImage.fileId];
+    }
     return out;
   }
 
@@ -365,6 +399,7 @@
       }
       if (a.style) for (const k in S.style) if (a.style[k] !== undefined) S.style[k] = a.style[k];
       if (!MT.isKind(S.style.tile)) S.style.tile = 'hat';
+      if (S.style.arrowType !== 'elbow') S.style.arrowType = 'straight';
       if (typeof a.fileName === 'string') S.fileName = cleanFileName(a.fileName) || null;
       if (a.toolbarPos === 'top' || a.toolbarPos === 'bottom') S.toolbarPos = a.toolbarPos;
       if (typeof a.minimap === 'boolean') S.minimap = a.minimap;
@@ -482,8 +517,80 @@
     const gap = Math.min(BIND_GAP, Math.hypot(hit[0] - ax, hit[1] - ay) / 2);
     return fromLocal(el, hit[0] - (dx / L) * gap, hit[1] - (dy / L) * gap);
   }
+  /* --- Fletxes en angle recte: trams horitzontals i verticals que esquiven els elements --- */
+  const ELB = window.PissarraElbow;
+  const ELBOW_GAP = 24; // marge al voltant dels elements i llargada del primer i l'últim tram
+  const isElbow = (el) => !!el && LINEAR.has(el.type) && el.arrowType === 'elbow';
+  function isOrthogonal(a) {
+    for (let i = 1; i < a.points.length; i++) {
+      const p = a.points[i - 1], q = a.points[i];
+      if (Math.abs(p[0] - q[0]) > 0.5 && Math.abs(p[1] - q[1]) > 0.5) return false;
+    }
+    return true;
+  }
+  /** Extrem enganxat: per quin costat surt la fletxa, on toca la vora i el primer tram cap enfora. */
+  function elbowEnd(el, b, toward, map) {
+    const bb = R.getBounds(el);
+    const c = [bb.x + bb.w / 2, bb.y + bb.h / 2];
+    // Si l'extrem s'ha deixat prop d'un costat, surt per aquest costat; si és al centre, pel que mira l'altre extrem
+    const f = b && (Math.abs(b.fx - 0.5) > 0.01 || Math.abs(b.fy - 0.5) > 0.01) ? bindFocusWorld(b, map) : toward;
+    const nx = (f[0] - c[0]) / Math.max(bb.w / 2, 1), ny = (f[1] - c[1]) / Math.max(bb.h / 2, 1);
+    const dir = Math.abs(nx) >= Math.abs(ny) ? [nx >= 0 ? 1 : -1, 0] : [0, ny >= 0 ? 1 : -1];
+    // Punt de la vora en aquesta direcció (des del centre de l'element)
+    const a = -(el.angle || 0), ca = Math.cos(a), sa = Math.sin(a);
+    const ld = [dir[0] * ca - dir[1] * sa, dir[0] * sa + dir[1] * ca];
+    const hit = rayOutline(el, el.w / 2, el.h / 2, ld[0], ld[1]);
+    const edge = hit ? fromLocal(el, hit[0], hit[1]) : [c[0] + dir[0] * bb.w / 2, c[1] + dir[1] * bb.h / 2];
+    const anchor = [edge[0] + dir[0] * BIND_GAP, edge[1] + dir[1] * BIND_GAP];
+    const stub = dir[0]
+      ? [(dir[0] > 0 ? bb.x + bb.w : bb.x) + dir[0] * ELBOW_GAP, anchor[1]]
+      : [anchor[0], (dir[1] > 0 ? bb.y + bb.h : bb.y) + dir[1] * ELBOW_GAP];
+    return { anchor, stub, dir };
+  }
+  /** Torna a traçar una fletxa en angle recte entre els seus extrems (enganxats o no). */
+  function routeElbow(a, map) {
+    const n = a.points.length;
+    if (n < 2) return;
+    const P0 = [a.x + a.points[0][0], a.y + a.points[0][1]];
+    const P1 = [a.x + a.points[n - 1][0], a.y + a.points[n - 1][1]];
+    const sEl = a.startBinding && map.get(a.startBinding.id);
+    const eEl = a.endBinding && map.get(a.endBinding.id);
+    const S0 = sEl ? elbowEnd(sEl, a.startBinding, eEl ? R.elCenter(eEl) : P1, map) : { anchor: P0, stub: P0, dir: null };
+    const E0 = eEl ? elbowEnd(eEl, a.endBinding, sEl ? R.elCenter(sEl) : P0, map) : { anchor: P1, stub: P1, dir: null };
+    // Obstacles: els elements de la zona (amb marge), sense la mateixa fletxa ni els marcs
+    const zx1 = Math.min(S0.stub[0], E0.stub[0]) - 400, zy1 = Math.min(S0.stub[1], E0.stub[1]) - 400;
+    const zx2 = Math.max(S0.stub[0], E0.stub[0]) + 400, zy2 = Math.max(S0.stub[1], E0.stub[1]) + 400;
+    const m = ELBOW_GAP - 2;
+    const rects = [];
+    for (const el of S.elements) {
+      if (el.id === a.id || !BINDABLE.has(el.type) || el._editing) continue;
+      const b = R.getBounds(el);
+      if (b.x > zx2 || b.y > zy2 || b.x + b.w < zx1 || b.y + b.h < zy1) continue;
+      rects.push({ x1: b.x - m, y1: b.y - m, x2: b.x + b.w + m, y2: b.y + b.h + m });
+      if (rects.length > 80) break;
+    }
+    const mid = ELB.route({
+      a: S0.stub, b: E0.stub,
+      da: S0.dir ? ELB.dirIndex(S0.dir) : -1,
+      db: E0.dir ? ELB.dirIndex([-E0.dir[0], -E0.dir[1]]) : -1,
+      rects, pad: ELBOW_GAP + 6,
+    });
+    const pts = ELB.simplify([S0.anchor].concat(mid, [E0.anchor]));
+    if (pts.length < 2) pts.push(pts[0].slice());
+    const nx0 = round2(pts[0][0]), ny0 = round2(pts[0][1]);
+    const np = pts.map((q) => [round2(q[0] - nx0), round2(q[1] - ny0)]);
+    const same = nx0 === round2(a.x) && ny0 === round2(a.y) && np.length === a.points.length &&
+      np.every((p, i) => p[0] === round2(a.points[i][0]) && p[1] === round2(a.points[i][1]));
+    if (same) return;
+    a.x = nx0;
+    a.y = ny0;
+    a.points = np;
+    bump(a);
+  }
+
   /** Recol·loca els extrems enganxats d'una fletxa o línia. */
   function refreshArrow(a, map) {
+    if (isElbow(a)) { routeElbow(a, map); return; }
     const n = a.points.length;
     if (n < 2) return;
     const sb = a.startBinding && map.has(a.startBinding.id) ? a.startBinding : null;
@@ -712,6 +819,7 @@
     cleanGroups();
     cleanBindings();
     refreshBindings();
+    for (const a of S.elements) if (isElbow(a) && !a.startBinding && !a.endBinding && !isOrthogonal(a)) routeElbow(a, elementMap());
     const snap = snapshot();
     if (history.stack[history.index] !== snap) {
       history.stack.length = history.index + 1;
@@ -958,6 +1066,13 @@
   function linearHandleAt(el, sx, sy) {
     const r = touchy() ? 18 : 9;
     const pts = el.points.map((p) => toScreen(el.x + p[0], el.y + p[1]));
+    if (isElbow(el)) {
+      // En angle recte només es mouen els extrems; el camí es calcula sol
+      const last = pts.length - 1;
+      if (Math.hypot(pts[last][0] - sx, pts[last][1] - sy) <= r) return { index: last };
+      if (Math.hypot(pts[0][0] - sx, pts[0][1] - sy) <= r) return { index: 0 };
+      return null;
+    }
     for (let i = pts.length - 1; i >= 0; i--) {
       if (Math.hypot(pts[i][0] - sx, pts[i][1] - sy) <= r) return { index: i };
     }
@@ -1005,6 +1120,7 @@
   }
 
   function drawOverlay(th) {
+    if (cropSess) { drawCropOverlay(th); return; }
     const sel = selectedEls();
     ctx.save();
     ctx.lineWidth = 1;
@@ -1141,7 +1257,7 @@
     if (px < b.x - mg || py < b.y - mg || px > b.x + b.w + mg || py > b.y + b.h + mg) return false;
     const lx = px - el.x, ly = py - el.y;
     const t = tol + sw / 2;
-    const filled = el.fill && el.fill !== 'transparent';
+    const filled = (el.fill && el.fill !== 'transparent') || !!el.fillImage;
     switch (el.type) {
       case 'rectangle': {
         const inside = lx >= 0 && ly >= 0 && lx <= el.w && ly <= el.h;
@@ -1181,7 +1297,7 @@
       case 'freedraw':
         if (distPolyline(lx, ly, el.points) <= t + R.freedrawWidth(sw) / 2) return true;
         // Amb fons, també es toca per dins de la zona tancada
-        return !!(el.fill && el.fill !== 'transparent' && R.insideFreedraw(el, lx, ly));
+        return !!(((el.fill && el.fill !== 'transparent') || el.fillImage) && R.insideFreedraw(el, lx, ly));
       case 'frame': {
         // Un marc només es toca per la vora (a dins es pot seleccionar el que conté)
         const inside = lx >= 0 && ly >= 0 && lx <= el.w && ly <= el.h;
@@ -1224,6 +1340,7 @@
    * ========================================================= */
   function setSelection(ids) {
     rotSess = null;
+    if (cropSess && !(ids.length === 1 && ids[0] === cropSess.id)) endCrop();
     S.selected = new Set(ids.filter((id) => { const el = byId(id); return !el || !el.locked; }));
     updateProps();
     requestRender();
@@ -1513,6 +1630,11 @@
     // Comptagotes del selector de color: el clic agafa el color i no fa res més
     if (cpEyedrop && e.button === 0) { eyedropAt(wx, wy, 'picker'); return; }
     if (linkEditId) applyLink(true);
+    // Retall d'una imatge: les nanses i l'interior retallen; un clic fora l'acaba
+    if (cropSess && e.button === 0 && !spaceDown && S.tool === 'selection') {
+      if (cropDown(wx, wy)) { clearLongPress(); return; }
+      endCrop();
+    }
     // Botonet d'enllaç: l'obre (amb l'eina de selecció)
     if (e.button === 0 && !spaceDown && S.tool === 'selection') {
       const badge = linkBadgeAt(sx, sy);
@@ -1564,7 +1686,7 @@
     if (lin) {
       const h = linearHandleAt(lin, sx, sy);
       if (h) {
-        if (isDouble && !h.mid && lin.points.length > 2) {
+        if (isDouble && !h.mid && lin.points.length > 2 && !isElbow(lin)) {
           lin.points.splice(h.index, 1);
           normalizeLinear(lin);
           commit();
@@ -1605,6 +1727,7 @@
       }
       if (hit && (hit.type === 'text' || hit.type === 'note')) { startEditText(hit, false); drag = { type: 'focus' }; return; }
       if (hit && hit.type === 'frame') { setSelection([hit.id]); startRenameFrame(hit); drag = { type: 'focus' }; return; }
+      if (hit && hit.type === 'image') { startCrop(hit); return; }
       // Doble clic sobre una forma (o al seu interior, encara que no tingui fons): text centrat
       const shape = hit && SHAPES.has(hit.type) ? hit
         : !hit ? S.elements.slice().reverse().find((el) => SHAPES.has(el.type) && insideShape(el, wx, wy)) : null;
@@ -1665,6 +1788,7 @@
       case 'move': moveSelection(wx, wy); refreshBindings(drag.origs); break;
       case 'resize': moveResize(wx, wy, e.shiftKey); refreshBindings(drag.origs); break;
       case 'rotate': moveRotate(wx, wy, e.shiftKey); refreshBindings(drag.origs); break;
+      case 'crop': cropMove(wx, wy, e.shiftKey); break;
       case 'point': movePoint(wx, wy, e.shiftKey, noBind(e)); break;
       case 'marquee': drag.x1 = wx; drag.y1 = wy; updateMarquee(); break;
       case 'erase': eraseAlong(wx, wy); break;
@@ -1694,6 +1818,7 @@
       case 'move': if (d.moved) commit(); break;
       case 'resize': commit(); break;
       case 'rotate': commit(); break;
+      case 'crop': break;
       case 'point': normalizeLinear(d.el); commit(); break;
       case 'erase': finishErase(); break;
       case 'paint': finishPaint(d); break;
@@ -1737,6 +1862,7 @@
 
   function updateHoverCursor(sx, sy, wx, wy) {
     if (spaceDown || S.tool === 'hand') return setCursor('grab');
+    if (cropSess && S.tool === 'selection') return setCursor(cropCursor(wx, wy));
     if (cpEyedrop || S.tool === 'bucket' || S.tool === 'eyedropper') {
       // Ressalta l'element que es pintarà o del qual s'agafarà el color
       const t = bucketHit(wx, wy);
@@ -1801,7 +1927,7 @@
     if (type === 'text') return;
     const [x, y] = snapPt(wx, wy);
     const extra = LINEAR.has(type)
-      ? { points: [[0, 0], [0, 0]], arrowheads: type === 'arrow' ? S.style.arrowheads : 'none' }
+      ? { points: [[0, 0], [0, 0]], arrowheads: type === 'arrow' ? S.style.arrowheads : 'none', arrowType: S.style.arrowType === 'elbow' ? 'elbow' : 'straight' }
       : {};
     if (type === 'monotile') { type = 'polygon'; extra.tile = S.style.tile; }
     const el = newElement(type, x, y, extra);
@@ -1827,7 +1953,7 @@
         dy = Math.sin(a) * l;
       }
       // Punt final en coordenades del món (l'inici es pot haver mogut cap a la vora d'un element)
-      el.points[1] = [round2(drag.x0 + dx - el.x), round2(drag.y0 + dy - el.y)];
+      el.points[isElbow(el) ? el.points.length - 1 : 1] = [round2(drag.x0 + dx - el.x), round2(drag.y0 + dy - el.y)];
       const exclude = new Set([el.id]);
       if (el.startBinding) exclude.add(el.startBinding.id);
       const t = noBind(e) ? null : bindCandidate(x, y, exclude);
@@ -2188,6 +2314,537 @@
     commit();
   }
 
+  /* =========================================================
+   * Retallar imatges (retall rectangular per qualsevol costat)
+   * El retall es desa a la imatge com a fraccions de la imatge original (crop: {x, y, w, h})
+   * i es pot tornar a ajustar o restablir. La resta d'elements es converteixen primer en imatge.
+   * ========================================================= */
+  const cropBar = $('#crop-bar');
+  let cropTipShown = false;
+  /** Fraccions «a la pantalla» (amb els miralls aplicats) ↔ fraccions de la imatge original. */
+  function cropFlip(r, el) {
+    return { x: el.flipX ? 1 - r.x - r.w : r.x, y: el.flipY ? 1 - r.y - r.h : r.y, w: r.w, h: r.h };
+  }
+  function startCrop(el) {
+    if (!el || el.type !== 'image' || el.locked) return;
+    if (editing) commitText();
+    closeCtxMenu();
+    if (cropSess && cropSess.id === el.id) return;
+    if (cropSess) endCrop();
+    if (!files[el.fileId]) { toast('Aquesta imatge no està disponible i no es pot retallar'); return; }
+    if (S.editingGroup && !groupsOf(el).includes(S.editingGroup)) S.editingGroup = null;
+    setSelection([el.id]);
+    const d = cropFlip(el.crop || { x: 0, y: 0, w: 1, h: 1 }, el);
+    const gw = el.w / d.w, gh = el.h / d.h;
+    cropSess = {
+      id: el.id,
+      G: { x: el.x - d.x * gw, y: el.y - d.y * gh, w: gw, h: gh },
+      P: [el.x + el.w / 2, el.y + el.h / 2],
+      angle: el.angle || 0,
+      d,
+      orig: JSON.stringify([el.x, el.y, el.w, el.h, el.crop || null]),
+    };
+    detachOutside([el]);
+    cropBar.hidden = false;
+    placeCropBar();
+    updateProps();
+    requestRender();
+    if (!cropTipShown) {
+      cropTipShown = true;
+      toast('Arrossega les vores o les cantonades per retallar (amb Maj, mantens les proporcions). Retorn o Esc per acabar.', 5000);
+    }
+  }
+  function applyCrop(d) {
+    const s = cropSess, el = s && byId(s.id);
+    if (!el) { cropSess = null; return; }
+    s.d = d;
+    const G = s.G;
+    const lc = [G.x + (d.x + d.w / 2) * G.w, G.y + (d.y + d.h / 2) * G.h];
+    const [wx, wy] = rotPt(lc[0], lc[1], s.P[0], s.P[1], s.angle);
+    el.w = d.w * G.w;
+    el.h = d.h * G.h;
+    el.x = wx - el.w / 2;
+    el.y = wy - el.h / 2;
+    const c = cropFlip(d, el);
+    if (c.x < 1e-6 && c.y < 1e-6 && c.w > 1 - 1e-6 && c.h > 1 - 1e-6) delete el.crop;
+    else el.crop = c;
+    bump(el);
+    refreshBindings(new Set([el.id]));
+    requestRender();
+  }
+  function endCrop() {
+    const s = cropSess;
+    if (!s) return;
+    cropSess = null;
+    if (drag && drag.type === 'crop') drag = null;
+    cropBar.hidden = true;
+    const el = byId(s.id);
+    if (el && JSON.stringify([el.x, el.y, el.w, el.h, el.crop || null]) !== s.orig) {
+      el.x = round2(el.x); el.y = round2(el.y); el.w = round2(el.w); el.h = round2(el.h);
+      bump(el);
+      commit();
+    }
+    updateProps();
+    requestRender();
+  }
+  /** Punt del món → espai de la imatge sencera sense girar. */
+  const cropLocal = (wx, wy) => rotPt(wx, wy, cropSess.P[0], cropSess.P[1], -cropSess.angle);
+  function cropRect() {
+    const { G, d } = cropSess;
+    return { x: G.x + d.x * G.w, y: G.y + d.y * G.h, w: d.w * G.w, h: d.h * G.h };
+  }
+  /** Nansa del retall sota el punt (n, s, e, w o combinacions), 'move' a dins de la imatge o null. */
+  function cropHandleAt(wx, wy, tolPx) {
+    const [gx, gy] = cropLocal(wx, wy);
+    const r = cropRect(), G = cropSess.G;
+    const tol = tolPx / S.view.zoom;
+    const inY = gy > r.y - tol && gy < r.y + r.h + tol, inX = gx > r.x - tol && gx < r.x + r.w + tol;
+    let h = '';
+    if (inX && Math.abs(gy - r.y) < tol) h += 'n';
+    else if (inX && Math.abs(gy - (r.y + r.h)) < tol) h += 's';
+    if (inY && Math.abs(gx - r.x) < tol) h += 'w';
+    else if (inY && Math.abs(gx - (r.x + r.w)) < tol) h += 'e';
+    if (h) return { mode: h, g: [gx, gy] };
+    return gx >= G.x && gx <= G.x + G.w && gy >= G.y && gy <= G.y + G.h ? { mode: 'move', g: [gx, gy] } : null;
+  }
+  function cropDown(wx, wy) {
+    const h = cropHandleAt(wx, wy, touchy() ? 18 : 9);
+    if (!h) return false;
+    drag = { type: 'crop', mode: h.mode, g0: h.g, d0: Object.assign({}, cropSess.d) };
+    return true;
+  }
+  function cropMove(wx, wy, shift) {
+    const s = cropSess;
+    if (!s) return;
+    const G = s.G, d0 = drag.d0;
+    const [gx, gy] = cropLocal(wx, wy);
+    const dx = (gx - drag.g0[0]) / G.w, dy = (gy - drag.g0[1]) / G.h;
+    const minW = Math.min(d0.w, 12 / S.view.zoom / G.w), minH = Math.min(d0.h, 12 / S.view.zoom / G.h);
+    const m = drag.mode;
+    if (m === 'move') {
+      // Es mou la finestra del retall sobre la imatge
+      applyCrop({ x: clamp(d0.x + dx, 0, 1 - d0.w), y: clamp(d0.y + dy, 0, 1 - d0.h), w: d0.w, h: d0.h });
+      return;
+    }
+    let x1 = d0.x, y1 = d0.y, x2 = d0.x + d0.w, y2 = d0.y + d0.h;
+    if (m.includes('w')) x1 = clamp(d0.x + dx, 0, x2 - minW);
+    if (m.includes('e')) x2 = clamp(x2 + dx, x1 + minW, 1);
+    if (m.includes('n')) y1 = clamp(d0.y + dy, 0, y2 - minH);
+    if (m.includes('s')) y2 = clamp(y2 + dy, y1 + minH, 1);
+    if (shift && m.length === 2) {
+      // Maj a les cantonades: les mateixes proporcions que abans d'arrossegar
+      const ratio = (d0.w * G.w) / (d0.h * G.h);
+      let wpx = (x2 - x1) * G.w, hpx = (y2 - y1) * G.h;
+      if (wpx / hpx > ratio) wpx = hpx * ratio; else hpx = wpx / ratio;
+      const maxW = (m.includes('w') ? x2 : 1 - x1) * G.w, maxH = (m.includes('n') ? y2 : 1 - y1) * G.h;
+      const k = Math.min(1, maxW / wpx, maxH / hpx);
+      wpx *= k;
+      hpx *= k;
+      if (m.includes('w')) x1 = x2 - wpx / G.w; else x2 = x1 + wpx / G.w;
+      if (m.includes('n')) y1 = y2 - hpx / G.h; else y2 = y1 + hpx / G.h;
+    }
+    applyCrop({ x: x1, y: y1, w: x2 - x1, h: y2 - y1 });
+  }
+  /** Cursor sobre les nanses del retall. */
+  function cropCursor(wx, wy) {
+    const h = cropHandleAt(wx, wy, 9);
+    if (!h) return 'default';
+    if (h.mode === 'move') return 'move';
+    return handleCursor({ id: h.mode, angle: cropSess.angle });
+  }
+  /** «Retalla»: una imatge entra directament al mode de retall; la resta, primer es converteix en imatge. */
+  async function cropSelected() {
+    if (editing) commitText();
+    closeCtxMenu();
+    const sel = selectedEls();
+    if (!sel.length) return;
+    if (sel.length === 1 && sel[0].type === 'image') { startCrop(sel[0]); return; }
+    if (sel.some((el) => el.type === 'frame')) { toast('Els marcs no es poden retallar'); return; }
+    await rasterizeSelected();
+    const img = selectedEls();
+    if (img.length === 1 && img[0].type === 'image') {
+      startCrop(img[0]);
+      toast('S\'ha convertit en imatge per poder-la retallar (Ctrl+Z ho desfà). Arrossega les vores per retallar.', 5000);
+    }
+  }
+  function resetCropSelected() {
+    closeCtxMenu();
+    if (cropSess) { applyCrop({ x: 0, y: 0, w: 1, h: 1 }); return; }
+    const sel = selectedEls();
+    if (sel.length !== 1 || sel[0].type !== 'image' || !sel[0].crop) return;
+    startCrop(sel[0]);
+    applyCrop({ x: 0, y: 0, w: 1, h: 1 });
+    endCrop();
+  }
+  function placeCropBar() {
+    if (cropBar.hidden) return;
+    const ar = app.getBoundingClientRect();
+    const tb = toolbar.getBoundingClientRect();
+    const atTop = tb.top - ar.top < H / 2;
+    const bh = cropBar.offsetHeight, bw = cropBar.offsetWidth;
+    cropBar.style.top = Math.round(atTop ? tb.bottom - ar.top + 8 : tb.top - ar.top - bh - 8) + 'px';
+    cropBar.style.left = Math.round(clamp(W / 2 - bw / 2, 8, Math.max(8, W - bw - 8))) + 'px';
+  }
+  cropBar.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-crop]');
+    if (!b) return;
+    if (b.dataset.crop === 'reset') applyCrop({ x: 0, y: 0, w: 1, h: 1 });
+    else endCrop();
+  });
+  function drawCropOverlay(th) {
+    const s = cropSess, el = byId(s.id);
+    if (!el) return;
+    const z = S.view.zoom;
+    const G = s.G, r = cropRect();
+    ctx.save();
+    ctx.translate(S.view.x, S.view.y);
+    ctx.scale(z, z);
+    ctx.translate(s.P[0], s.P[1]);
+    ctx.rotate(s.angle);
+    ctx.translate(-s.P[0], -s.P[1]);
+    // La part que queda fora del retall, esvaïda
+    const src = R.imageSource(el, S.theme, files, requestRender);
+    const outside = new Path2D();
+    outside.rect(G.x, G.y, G.w, G.h);
+    outside.rect(r.x, r.y, r.w, r.h);
+    if (src) {
+      ctx.save();
+      ctx.clip(outside, 'evenodd');
+      ctx.globalAlpha = 0.3;
+      ctx.translate(G.x + (el.flipX ? G.w : 0), G.y + (el.flipY ? G.h : 0));
+      ctx.scale(el.flipX ? -1 : 1, el.flipY ? -1 : 1);
+      ctx.drawImage(src, 0, 0, G.w, G.h);
+      ctx.restore();
+    }
+    // Vora de la imatge sencera
+    ctx.lineWidth = 1 / z;
+    ctx.strokeStyle = th.muted;
+    ctx.setLineDash([4 / z, 4 / z]);
+    ctx.strokeRect(G.x, G.y, G.w, G.h);
+    ctx.setLineDash([]);
+    // Requadre del retall i línies de terços
+    ctx.strokeStyle = th.accent;
+    ctx.lineWidth = 1.5 / z;
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 1 / z;
+    ctx.beginPath();
+    for (const f of [1 / 3, 2 / 3]) {
+      ctx.moveTo(r.x + r.w * f, r.y); ctx.lineTo(r.x + r.w * f, r.y + r.h);
+      ctx.moveTo(r.x, r.y + r.h * f); ctx.lineTo(r.x + r.w, r.y + r.h * f);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    // Nanses: cantonades en forma de L i una barra a cada costat
+    const L = Math.min(16 / z, r.w / 3, r.h / 3), lw = 4 / z, o = lw / 2;
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'square';
+    ctx.lineJoin = 'miter';
+    ctx.beginPath();
+    ctx.moveTo(r.x - o, r.y + L); ctx.lineTo(r.x - o, r.y - o); ctx.lineTo(r.x + L, r.y - o);
+    ctx.moveTo(r.x + r.w - L, r.y - o); ctx.lineTo(r.x + r.w + o, r.y - o); ctx.lineTo(r.x + r.w + o, r.y + L);
+    ctx.moveTo(r.x + r.w + o, r.y + r.h - L); ctx.lineTo(r.x + r.w + o, r.y + r.h + o); ctx.lineTo(r.x + r.w - L, r.y + r.h + o);
+    ctx.moveTo(r.x + L, r.y + r.h + o); ctx.lineTo(r.x - o, r.y + r.h + o); ctx.lineTo(r.x - o, r.y + r.h - L);
+    const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    ctx.moveTo(cx - L / 2, r.y - o); ctx.lineTo(cx + L / 2, r.y - o);
+    ctx.moveTo(cx - L / 2, r.y + r.h + o); ctx.lineTo(cx + L / 2, r.y + r.h + o);
+    ctx.moveTo(r.x - o, cy - L / 2); ctx.lineTo(r.x - o, cy + L / 2);
+    ctx.moveTo(r.x + r.w + o, cy - L / 2); ctx.lineTo(r.x + r.w + o, cy + L / 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* =========================================================
+   * Mosaic de qualsevol element: repeteix la selecció en files × columnes
+   * Disposicions: graella, maó (files desplaçades) i encaixat segons la forma
+   * (triangles alternats, hexàgons en bresca, rombes i cercles al portell).
+   * ========================================================= */
+  const arrayDlg = $('#array-dialog');
+  const arrayOpts = { rows: 3, cols: 3, gap: 20, layout: 'grid', group: true, gapTouched: false };
+  let arrayUnit = null; // { els, b, fit }
+  const ARRAY_MAX = 5000; // elements que pot crear com a màxim
+
+  /** Quin encaix admet la selecció (un sol element sense girar): 'tri', 'hex', 'diamond', 'circle' o null. */
+  function arrayFitKind(els) {
+    if (els.length !== 1) return null;
+    const el = els[0];
+    if (normAngle(el.angle || 0) > 1e-6 && Math.abs(normAngle(el.angle || 0) - 2 * Math.PI) > 1e-6) return null;
+    if (el.type === 'diamond') return 'diamond';
+    if (el.type === 'ellipse') return 'circle';
+    if (el.type === 'polygon' && !el.tile) {
+      const n = R.clampSides(el.sides);
+      if (n === 3) return 'tri';
+      if (n === 6) return 'hex';
+    }
+    return null;
+  }
+  const FIT_NAMES = { tri: 'triangles alternats', hex: 'hexàgons en bresca', diamond: 'rombes encaixats', circle: 'cercles al portell' };
+
+  /** Posició (i gir) de cada còpia respecte a l'original. La primera és l'original. */
+  function arrayPlacements() {
+    const { rows, cols, layout } = arrayOpts;
+    const gap = arrayOpts.gap;
+    const { b, fit } = arrayUnit;
+    const out = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        let x, y, rot = false;
+        if (layout === 'fit' && fit) {
+          const w = b.w, h = b.h;
+          if (fit === 'tri') {
+            x = c * (w / 2 + gap); y = r * (h + gap); rot = (c + r) % 2 === 1;
+          } else if (fit === 'hex') {
+            x = c * ((w * 3) / 4 + gap); y = r * (h + gap) + (c % 2 ? (h + gap) / 2 : 0);
+          } else if (fit === 'diamond') {
+            x = c * (w + gap) + (r % 2 ? (w + gap) / 2 : 0); y = r * (h / 2 + gap / 2);
+          } else {
+            x = c * (w + gap) + (r % 2 ? (w + gap) / 2 : 0); y = r * ((h * Math.sqrt(3)) / 2 + gap);
+          }
+        } else {
+          x = c * (b.w + gap) + (layout === 'brick' && r % 2 ? (b.w + gap) / 2 : 0);
+          y = r * (b.h + gap);
+        }
+        out.push({ x, y, rot });
+      }
+    }
+    return out;
+  }
+  /** Còpies de la unitat (sense afegir-les a la pissarra). */
+  function arrayClones(places, forPreview) {
+    const unit = arrayUnit.els;
+    const out = [];
+    places.forEach((p, i) => {
+      if (i === 0 && !forPreview) return; // l'original es queda on és
+      const clones = unit.map((el) => {
+        const c = cloneEl(el);
+        c.id = forPreview ? 'pv_' + i + '_' + el.id : uid();
+        if (!forPreview) c.seed = randSeed();
+        c.x += p.x;
+        c.y += p.y;
+        if (p.rot) c.angle = normAngle((c.angle || 0) + Math.PI);
+        return c;
+      });
+      if (!forPreview) {
+        remapGroups(clones, true);
+        remapBindings(clones, new Map(unit.map((el, k) => [el.id, clones[k].id])));
+      }
+      out.push(...clones);
+    });
+    return out;
+  }
+  function readArrayInputs() {
+    const num = (id, lo, hi, def) => {
+      const v = Math.round(+$(id).value);
+      return Number.isFinite(v) ? clamp(v, lo, hi) : def;
+    };
+    arrayOpts.rows = num('#array-rows', 1, 60, arrayOpts.rows);
+    arrayOpts.cols = num('#array-cols', 1, 60, arrayOpts.cols);
+    arrayOpts.gap = num('#array-gap', 0, 1000, arrayOpts.gap);
+  }
+  function syncArrayDialog() {
+    $('#array-rows').value = arrayOpts.rows;
+    $('#array-cols').value = arrayOpts.cols;
+    $('#array-gap').value = arrayOpts.gap;
+    $('#array-group').checked = arrayOpts.group;
+    $('#array-fit').hidden = !arrayUnit.fit;
+    $('#array-fit').title = arrayUnit.fit ? 'Les peces encaixen: ' + FIT_NAMES[arrayUnit.fit] : '';
+    for (const b of $$('[data-layout]', arrayDlg)) {
+      const on = b.dataset.layout === arrayOpts.layout;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+    drawArrayPreview();
+  }
+  function drawArrayPreview() {
+    const cv = $('#array-preview');
+    const box = cv.parentElement;
+    const dpr = window.devicePixelRatio || 1;
+    const cw = box.clientWidth, ch = box.clientHeight;
+    cv.width = Math.round(cw * dpr);
+    cv.height = Math.round(ch * dpr);
+    cv.style.width = cw + 'px';
+    cv.style.height = ch + 'px';
+    const c = cv.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, cv.width, cv.height);
+    const places = arrayPlacements();
+    const n = places.length * arrayUnit.els.length;
+    const total = n - arrayUnit.els.length;
+    let info = arrayOpts.rows + ' × ' + arrayOpts.cols + ' = ' + places.length + (places.length === 1 ? ' peça' : ' peces');
+    info += total > 0 ? ' (l\'original i ' + (places.length - 1) + (places.length - 1 === 1 ? ' còpia' : ' còpies') + ').' : '.';
+    if (arrayOpts.layout === 'fit' && arrayUnit.fit) info += ' Encaix: ' + FIT_NAMES[arrayUnit.fit] + '.';
+    if (n > ARRAY_MAX) info = 'Massa elements (' + n + '): el màxim és ' + ARRAY_MAX + '. Redueix les files o les columnes.';
+    $('#array-info').textContent = info;
+    $('#array-create').disabled = n > ARRAY_MAX || places.length < 2;
+    if (n > ARRAY_MAX) return;
+    // Vista prèvia amb els elements de veritat (fins a 600 peces)
+    const els = arrayClones(places.slice(0, 600), true);
+    const bb = R.sceneBounds(els);
+    const s = Math.min((cw - 20) / Math.max(bb.w, 1), (ch - 20) / Math.max(bb.h, 1), 2);
+    const ox = (cw - bb.w * s) / 2 - bb.x * s, oy = (ch - bb.h * s) / 2 - bb.y * s;
+    c.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
+    for (const el of els) R.drawElement(c, el, S.theme, { files, zoom: s, onImageLoad: () => requestAnimationFrame(drawArrayPreview) });
+  }
+  function openArrayDialog() {
+    if (editing) commitText();
+    closeCtxMenu();
+    endCrop();
+    const sel = selectedEls();
+    if (!sel.length) { toast('Selecciona l\'element (o els elements) que vols repetir'); return; }
+    if (sel.some((el) => el.type === 'frame')) { toast('Els marcs no es poden repetir en mosaic'); return; }
+    const b = R.sceneBounds(sel);
+    const fit = arrayFitKind(sel);
+    arrayUnit = { els: sel, b, fit };
+    // Si la forma encaixa, per defecte s'encaixa i sense espai
+    if (fit) { arrayOpts.layout = 'fit'; if (!arrayOpts.gapTouched) arrayOpts.gap = 0; }
+    else {
+      if (arrayOpts.layout === 'fit') arrayOpts.layout = 'grid';
+      if (!arrayOpts.gapTouched) arrayOpts.gap = 20;
+    }
+    arrayDlg.showModal();
+    syncArrayDialog();
+  }
+  arrayDlg.addEventListener('input', (e) => {
+    if (!e.target.matches('input[type="number"]')) return;
+    if (e.target.id === 'array-gap') arrayOpts.gapTouched = true;
+    readArrayInputs();
+    drawArrayPreview();
+  });
+  arrayDlg.addEventListener('change', (e) => {
+    if (e.target.id === 'array-group') { arrayOpts.group = e.target.checked; return; }
+    if (e.target.matches('input[type="number"]')) { readArrayInputs(); syncArrayDialog(); }
+  });
+  arrayDlg.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-layout]');
+    if (!b) return;
+    arrayOpts.layout = b.dataset.layout;
+    syncArrayDialog();
+  });
+  arrayDlg.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.matches('input[type="number"]')) { e.preventDefault(); $('#array-create').click(); }
+  });
+  $('#array-create').addEventListener('click', (e) => {
+    e.preventDefault();
+    readArrayInputs();
+    const places = arrayPlacements();
+    if (places.length < 2 || places.length * arrayUnit.els.length > ARRAY_MAX) return;
+    arrayDlg.close();
+    const unit = arrayUnit.els.filter((el) => byId(el.id));
+    if (!unit.length) return;
+    arrayUnit.els = unit;
+    const copies = arrayClones(places, false);
+    const all = unit.concat(copies);
+    if (arrayOpts.group) {
+      // Un grup nou que ho inclou tot, dins dels grups que ja compartien (si n'hi ha)
+      const outer = commonGroups(unit).length;
+      const gid = 'g_' + uid();
+      for (const el of all) {
+        const g = groupsOf(el).slice();
+        g.splice(g.length - outer, 0, gid);
+        el.groupIds = g;
+        bump(el);
+      }
+    }
+    const top = Math.max(...unit.map((el) => S.elements.indexOf(el)));
+    S.elements.splice(top + 1, 0, ...copies);
+    if (S.tool !== 'selection') setTool('selection');
+    S.editingGroup = null;
+    setSelection(expandToUnits(all.map((el) => el.id)));
+    commit();
+    toast(places.length + ' peces en mosaic (' + arrayOpts.rows + ' × ' + arrayOpts.cols + ')' + (arrayOpts.group ? ', agrupades' : '') + '. Es desfà amb Ctrl+Z.');
+  });
+
+  /* --- Imatge de fons dels elements (panell «Imatge de fons» i menú contextual) --- */
+  const fileFill = $('#file-fill');
+  let fillPickIds = [];
+  function pickFillImage() {
+    if (editing) commitText();
+    closeCtxMenu();
+    fillPickIds = selectedEls().filter((el) => FILL_IMG.has(el.type)).map((el) => el.id);
+    if (!fillPickIds.length) return;
+    fileFill.value = '';
+    fileFill.click();
+  }
+  /** Llegeix una imatge i la redueix (màx. 1600 px); si no té transparència, en JPEG per ocupar poc. */
+  async function compactImage(file, max) {
+    const raw = await readAsDataURL(file);
+    if (file.type === 'image/svg+xml' || file.type === 'image/gif') return raw;
+    const img = await loadImage(raw);
+    const iw = img.naturalWidth || 1, ih = img.naturalHeight || 1;
+    const s = Math.min(1, max / Math.max(iw, ih));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(iw * s));
+    c.height = Math.max(1, Math.round(ih * s));
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, 0, 0, c.width, c.height);
+    const px = x.getImageData(0, 0, c.width, c.height).data;
+    let alpha = false;
+    for (let i = 3; i < px.length; i += 4) if (px[i] < 250) { alpha = true; break; }
+    const out = alpha ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.88);
+    return out.length < raw.length || s < 1 ? out : raw;
+  }
+  async function setFillImageFromFile(file) {
+    const ids = fillPickIds.slice();
+    try {
+      const url = await compactImage(file, 1600);
+      const fid = 'img_' + uid();
+      files[fid] = url;
+      let n = 0;
+      for (const id of ids) {
+        const el = byId(id);
+        if (!el || !FILL_IMG.has(el.type)) continue;
+        const prev = el.fillImage;
+        el.fillImage = { fileId: fid, fit: prev ? prev.fit : 'cover', scale: prev ? prev.scale : 100 };
+        bump(el);
+        n++;
+      }
+      if (!n) return;
+      commit();
+      updateProps();
+      const fd = ids.map(byId).some((el) => el && el.type === 'freedraw' && !R.freedrawLoop(el));
+      toast(fd ? 'Imatge de fons posada. Al llapis, només es veu si el traç és tancat.' : 'Imatge de fons posada');
+    } catch (err) {
+      toast('No s\'ha pogut carregar la imatge');
+    }
+  }
+  fileFill.addEventListener('change', () => {
+    const f = fileFill.files && fileFill.files[0];
+    if (f) setFillImageFromFile(f);
+  });
+  function removeFillImage() {
+    closeCtxMenu();
+    const els = selectedEls().filter((el) => el.fillImage);
+    if (!els.length) return;
+    for (const el of els) { delete el.fillImage; bump(el); }
+    commit();
+    updateProps();
+    toast('S\'ha tret la imatge de fons');
+  }
+  /** Canvia l'ajust o la mida del mosaic de les imatges de fons seleccionades. */
+  function setFillImageProp(key, value, final) {
+    const els = selectedEls().filter((el) => el.fillImage);
+    for (const el of els) { el.fillImage = Object.assign({}, el.fillImage, { [key]: value }); bump(el); }
+    if (key === 'scale') $('#fimg-scale-out').textContent = value + ' %';
+    if (final && els.length) { commit(); updateProps(); }
+    requestRender();
+  }
+  let fimgThumbId = null;
+  function syncFillImage(sel) {
+    const fi = (sel.find((el) => el.fillImage) || {}).fillImage;
+    $('#fimg-empty').hidden = !!fi;
+    $('#fimg-set').hidden = !fi;
+    if (!fi) return;
+    if (fimgThumbId !== fi.fileId) {
+      fimgThumbId = fi.fileId;
+      $('#fimg-thumb').style.backgroundImage = files[fi.fileId] ? 'url("' + files[fi.fileId] + '")' : '';
+    }
+    for (const b of $$('[data-fit]', propsEl)) b.classList.toggle('active', b.dataset.fit === fi.fit);
+    $('#fimg-scale-row').hidden = fi.fit !== 'tile';
+    const sc = $('#fimg-scale');
+    if (document.activeElement !== sc) sc.value = fi.scale || 100;
+    $('#fimg-scale-out').textContent = (fi.scale || 100) + ' %';
+  }
+
   /* --- Angle exacte (panell «Gir»): control lliscant, camp numèric i angles fixos --- */
   /** Angle de referència de la selecció: el del primer element que en té (les línies no en guarden). */
   function refAngle(sel) {
@@ -2278,7 +2935,9 @@
   function movePoint(wx, wy, shift, skipBind) {
     const el = drag.el;
     let [x, y] = snapPt(wx, wy);
-    if (shift && el.points.length > 1) {
+    // En angle recte, l'extrem final és sempre l'últim punt (el camí es recalcula)
+    if (isElbow(el) && drag.index !== 0) drag.index = el.points.length - 1;
+    if (shift && el.points.length > 1 && !isElbow(el)) {
       const nb = el.points[drag.index === 0 ? 1 : drag.index - 1];
       const ax = el.x + nb[0], ay = el.y + nb[1];
       const step = Math.PI / 12;
@@ -2292,7 +2951,7 @@
     if (drag.bindKey) {
       const other = el[drag.bindKey === 'startBinding' ? 'endBinding' : 'startBinding'];
       const exclude = new Set([el.id]);
-      if (other && el.points.length === 2) exclude.add(other.id);
+      if (other && (el.points.length === 2 || isElbow(el))) exclude.add(other.id);
       const t = skipBind ? null : bindCandidate(x, y, exclude);
       if (t) el[drag.bindKey] = makeBinding(t, x, y);
       else delete el[drag.bindKey];
@@ -2781,6 +3440,7 @@
       else if (key === 'align') vis = sel.length > 1;
       else if (key === 'distribute') vis = selectionUnits().length > 1;
       else if (key === 'sideStrokes') vis = !!sideTarget();
+      else if (key === 'fillImage') vis = sel.some((el) => FILL_IMG.has(el.type)) && !editing;
       else if (key === 'rotation') vis = sel.length > 0 && !editing && !sel.some(isFrame);
       else if (key === 'sides') vis = sel.length ? sel.some((el) => el.type === 'polygon' && !el.tile) : S.tool === 'polygon';
       else if (key === 'tile') vis = sel.length ? sel.some(isTile) : S.tool === 'monotile';
@@ -2837,6 +3497,14 @@
       }
     }
     if (secVis.rotation) syncRotation(sel);
+    // Camps numèrics al costat dels botons (gruix i traç a mà)
+    for (const [key, id] of NUM_PROPS) {
+      if (!secVis[key]) continue;
+      const inp = $(id);
+      const v = currentValue(key);
+      if (document.activeElement !== inp) inp.value = v == null ? '' : String(v);
+    }
+    if (secVis.fillImage) syncFillImage(sel);
     syncActionBar(secVis);
     if (!libEl.hidden) $('#lib-add').disabled = !S.selected.size;
     if (picker.key === 'stroke' || picker.key === 'fill') {
@@ -2867,6 +3535,15 @@
     for (const el of targets) {
       if (!appliesTo(key, el.type)) continue;
       if (key === 'sides' && el.tile) continue;
+      if (key === 'arrowType') {
+        if (!LINEAR.has(el.type) || el.arrowType === value) continue;
+        el.arrowType = value;
+        // Recta: només els extrems; en angle: es calcula el camí
+        if (value !== 'elbow') el.points = [el.points[0], el.points[el.points.length - 1]];
+        refreshArrow(el, elementMap());
+        if (value !== 'elbow' && !el.startBinding && !el.endBinding) bump(el);
+        continue;
+      }
       if (key === 'tile') {
         if (!el.tile || el.tile === value) continue;
         // Canvi de peça: mateixa amplada i centre, proporcions de la nova peça
@@ -3430,24 +4107,50 @@
     if (editing && e.target.closest('button')) e.preventDefault();
   });
   propsEl.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-value], button[data-angle]');
+    const b = e.target.closest('button[data-value], button[data-angle], button[data-fit]');
     if (!b) return;
     if (b.dataset.angle != null) { setSelectionAngle(+b.dataset.angle, true); return; }
+    if (b.dataset.fit) { setFillImageProp('fit', b.dataset.fit, true); return; }
     const group = b.closest('[data-key]');
     if (group) setProp(group.dataset.key, parseVal(b.dataset.value));
   });
   propsEl.addEventListener('input', (e) => {
     const t = e.target;
     if (t.id === 'rot-range') { setSelectionAngle(+t.value, false); return; }
+    if (t.id === 'fimg-scale') { setFillImageProp('scale', +t.value, false); return; }
+    const np = NUM_PROPS.find(([, id]) => id === '#' + t.id);
+    if (np) {
+      // Mentre s'escriu, el canvi es veu en directe (es desa a l'historial en confirmar)
+      const v = parseFloat(String(t.value).replace(',', '.'));
+      if (Number.isFinite(v) && (np[0] !== 'strokeWidth' || v > 0)) setProp(np[0], np[2](v), false);
+      return;
+    }
     if (t.type === 'range') setProp('opacity', +t.value, false);
     if (t.id === 'sides-input') {
       const n = Math.round(+t.value);
       if (n >= 3 && n <= 24) setProp('sides', n, false);
     }
   });
+  // Retorn als camps numèrics: confirma i torna el teclat a la pissarra (perquè les dreceres funcionin)
+  propsEl.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== 'Escape') return;
+    const np = NUM_PROPS.find(([, id]) => id === '#' + e.target.id);
+    if (!np) return;
+    e.preventDefault();
+    if (e.key === 'Escape') { e.target.value = ''; updateProps(); }
+    e.target.blur();
+  });
   propsEl.addEventListener('change', (e) => {
     const t = e.target;
     if (t.id === 'rot-range') { setSelectionAngle(+t.value, true); return; }
+    if (t.id === 'fimg-scale') { setFillImageProp('scale', +t.value, true); return; }
+    const np = NUM_PROPS.find(([, id]) => id === '#' + t.id);
+    if (np) {
+      const v = parseFloat(String(t.value).replace(',', '.'));
+      if (Number.isFinite(v) && (np[0] !== 'strokeWidth' || v > 0)) { t.value = np[2](v); setProp(np[0], np[2](v)); }
+      else updateProps();
+      return;
+    }
     if (t.id === 'rot-input') {
       const v = Math.round(+t.value);
       if (Number.isFinite(v)) setSelectionAngle(((v % 360) + 360) % 360, true);
@@ -3533,6 +4236,11 @@
       case 'delete': deleteSelected(); break;
       case 'lock': lockSelected(); break;
       case 'mosaic': openMosaicDialog(); break;
+      case 'fill-image': pickFillImage(); break;
+      case 'fill-image-remove': removeFillImage(); break;
+      case 'crop': cropSelected(); break;
+      case 'crop-reset': resetCropSelected(); break;
+      case 'array': openArrayDialog(); break;
       case 'unlock-all': unlockAll(); break;
       case 'props-toggle': {
         const open = !propsEl.classList.contains('open');
@@ -3652,6 +4360,8 @@
     if (pres) { if (!presBar.contains(e.target) || (e.key !== 'Enter' && e.key !== ' ')) presKey(e); return; }
     if (isTypingTarget(e.target)) return;
     if ($('dialog[open]')) return;
+    if (cropSess && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); endCrop(); return; }
+    if (cropSess && (e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) endCrop();
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
 
@@ -3716,6 +4426,7 @@
         const sel = selectedEls();
         if (sel.length === 1 && (sel[0].type === 'text' || sel[0].type === 'note')) { e.preventDefault(); startEditText(sel[0], false); }
         else if (sel.length === 1 && sel[0].type === 'frame') { e.preventDefault(); startRenameFrame(sel[0]); }
+        else if (sel.length === 1 && sel[0].type === 'image') { e.preventDefault(); startCrop(sel[0]); }
         return;
       }
       case 'ArrowLeft': case 'ArrowRight': case 'ArrowUp': case 'ArrowDown': {
@@ -4491,7 +5202,7 @@
     document.documentElement.classList.toggle('abar-bottom', !atTop);
     if (!atTop) document.documentElement.style.setProperty('--abar-off', Math.round(H - top + 10) + 'px');
   }
-  window.addEventListener('resize', () => requestAnimationFrame(placeActionBar));
+  window.addEventListener('resize', () => requestAnimationFrame(() => { placeActionBar(); placeCropBar(); }));
 
   /* =========================================================
    * Mida escrita a mà (amplada i alçada)
@@ -5236,6 +5947,7 @@
   }
 
   function startPresentation(from) {
+    endCrop();
     if (!S.elements.length) { toast('El llenç és buit: no hi ha res per presentar'); return; }
     if (editing) commitText();
     endRenameFrame(true);
@@ -5674,6 +6386,9 @@
     paste: svgI('<path d="M9 4.5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-12a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="3.5" rx="1"/>'),
     svg: svgI('<path d="M7.5 5 3 12l4.5 7M16.5 5 21 12l-4.5 7M13.5 4l-3 16"/>'),
     all: svgI('<rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 2.6"/>'),
+    array: svgI('<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>'),
+    crop: svgI('<path d="M7 3v14h14"/><path d="M3 7h14v14"/>'),
+    fillImage: svgI('<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 15.5l-4.5-4.5-8.5 8.5"/>'),
     lock: svgI('<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>'),
     unlock: svgI('<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 7.6-1.7"/>'),
   };
@@ -5754,6 +6469,18 @@
         { id: 'present-from', label: 'Presenta des d\'aquest marc', icon: iconOf('#menu [data-action="present"]') },
         '-',
       );
+    }
+    if (sel.length && !sel.some((el) => el.type === 'frame' || el.locked)) {
+      const img = sel.length === 1 && sel[0].type === 'image' ? sel[0] : null;
+      items.push({ id: 'array', label: 'Mosaic…', icon: CTX_ICONS.array });
+      items.push({ id: 'crop', label: img ? 'Retalla' : 'Retalla (com a imatge)', kbd: img ? 'Retorn' : '', icon: CTX_ICONS.crop });
+      if (img && img.crop) items.push({ id: 'crop-reset', label: 'Restableix el retall', icon: CTX_ICONS.crop });
+    }
+    if (sel.some((el) => FILL_IMG.has(el.type))) {
+      const has = sel.some((el) => el.fillImage);
+      items.push({ id: 'fill-image', label: has ? 'Canvia la imatge de fons…' : 'Imatge de fons…', icon: CTX_ICONS.fillImage });
+      if (has) items.push({ id: 'fill-image-remove', label: 'Treu la imatge de fons', icon: CTX_ICONS.fillImage });
+      items.push('-');
     }
     if (sel.length === 1 && (sel[0].type === 'note' || sel[0].type === 'text')) {
       items.push({ id: 'edit-note', label: 'Edita el text', kbd: 'Retorn', icon: iconOf('#toolbar [data-tool="text"]') }, '-');
@@ -6045,6 +6772,11 @@
       case 'fit-sel': fitToContent(selectedEls()); break;
       case 'select-all': setTool('selection'); S.editingGroup = null; setSelection(S.elements.map((el) => el.id)); break;
       case 'unlock': unlockIds(ctxLockedIds); break;
+      case 'fill-image': pickFillImage(); break;
+      case 'fill-image-remove': removeFillImage(); break;
+      case 'crop': cropSelected(); break;
+      case 'crop-reset': resetCropSelected(); break;
+      case 'array': openArrayDialog(); break;
       case 'edit-note': { const n = selectedEls(); if (n.length === 1) startEditText(n[0], false); break; }
       case 'open-link': { const n = selectedEls(); if (n.length === 1) openLink(n[0].link); break; }
       case 'remove-link': removeLink(linkTarget()); break;
@@ -6341,7 +7073,7 @@
   const shareCreate = $('#share-create');
   const shareUrl = $('#share-url');
   const shareCopy = $('#share-copy');
-  const hasImages = () => !!S.bgImage || S.elements.some((e) => e.type === 'image' && files[e.fileId]);
+  const hasImages = () => !!S.bgImage || S.elements.some((e) => (e.type === 'image' && files[e.fileId]) || (e.fillImage && files[e.fillImage.fileId]));
 
   function shareInfo(msg, warn) {
     const p = $('#share-info');
@@ -6564,9 +7296,9 @@
         stroke: color(x.strokeColor, '#1e1e1e'),
         fill: color(x.backgroundColor, 'transparent'),
         fillStyle: ['hachure', 'cross-hatch', 'solid'].includes(x.fillStyle) ? x.fillStyle : 'hachure',
-        strokeWidth: (x.strokeWidth || 2) <= 1 ? 1 : x.strokeWidth <= 2 ? 2 : 4,
+        strokeWidth: clampSW(x.strokeWidth || 2),
         strokeStyle: ['solid', 'dashed', 'dotted'].includes(x.strokeStyle) ? x.strokeStyle : 'solid',
-        roughness: clamp(Math.round(x.roughness == null ? 1 : x.roughness), 0, 2),
+        roughness: clampRough(x.roughness == null ? 1 : x.roughness),
         opacity: x.opacity == null ? 100 : clamp(+x.opacity, 0, 100),
         roundness: x.roundness ? 'round' : 'sharp',
         angle: +x.angle || 0,
@@ -6589,6 +7321,7 @@
             type: x.type,
             points: (x.points || [[0, 0], [base.w, base.h]]).map((p) => [+p[0], +p[1]]),
             arrowheads: s && e ? 'both' : e ? 'end' : s ? 'start' : 'none',
+            arrowType: x.elbowed ? 'elbow' : 'straight',
           }));
           break;
         }

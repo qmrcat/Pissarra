@@ -213,7 +213,7 @@
   }
   function linearSamples(el) {
     const c = cacheFor(el);
-    if (!c.samples) c.samples = SK.sampleCurve(el.points, 12);
+    if (!c.samples) c.samples = el.arrowType === 'elbow' ? el.points.map((p) => [p[0], p[1]]) : SK.sampleCurve(el.points, 12);
     return c.samples;
   }
   function pointsBox(pts) {
@@ -273,7 +273,8 @@
     if (style === 'dotted') return [1.5, 4 + sw * 2.5];
     return null;
   }
-  function freedrawWidth(sw) { return sw <= 1 ? 2 : sw <= 2 ? 3.2 : 5.5; }
+  // Llapis: els tres gruixos de sempre (1, 2 i 4) i, per als altres, proporcional
+  function freedrawWidth(sw) { return sw === 1 ? 2 : sw === 2 ? 3.2 : sw === 4 ? 5.5 : sw * 1.375 + (sw < 4 ? 0.6 : 0); }
 
   function effRoughness(el) {
     const r = el.roughness || 0;
@@ -509,6 +510,7 @@
             ops.push({ t: 'hachure', clip: clean, d, width: Math.max(1, sw * 0.5) });
           }
         }
+        if (el.fillImage) ops.push({ t: 'imgfill', clip: clean, box: { x: 0, y: 0, w, h } });
         // Colors per costat: cada costat es dibuixa a part amb el seu color (o sense línia)
         const sides = el.sideStrokes && el.sideStrokes.some((c) => c != null) ? shapeSides(el) : null;
         if (sides) {
@@ -526,7 +528,11 @@
       case 'arrow': {
         const pts = el.points;
         const r = el.roughness || 0;
-        ops.push({ t: 'stroke', d: SK.curve(pts, r, rnd, single), width: sw, dash });
+        // Fletxa en angle recte: trams rectes (sense suavitzar); si no, corba suau pels punts
+        const d0 = el.arrowType === 'elbow'
+          ? pts.slice(1).map((p, i) => SK.line(pts[i][0], pts[i][1], p[0], p[1], r, rnd, single)).join('')
+          : SK.curve(pts, r, rnd, single);
+        ops.push({ t: 'stroke', d: d0, width: sw, dash });
         const heads = el.arrowheads || 'none';
         if (pts.length >= 2 && heads !== 'none') {
           let d = '';
@@ -553,24 +559,27 @@
             ops.push({ t: 'hachure', clip: clean, d, width: Math.max(1, sw * 0.5), rule: 'evenodd' });
           }
         }
+        if (el.fillImage) ops.push({ t: 'imgfill', clip: clean, rule: 'evenodd', box: { x: 0, y: 0, w, h } });
         ops.push({ t: 'stroke', d: rough, clean, width: sw, dash });
         break;
       }
       case 'freedraw': {
-        // Si el traç es tanca, pot tenir fons (sòlid o ratllat), com les formes
-        const loop = el.fill && el.fill !== 'transparent' ? freedrawLoop(el) : null;
+        // Si el traç es tanca, pot tenir fons (sòlid o ratllat, o una imatge), com les formes
+        const hasColor = el.fill && el.fill !== 'transparent';
+        const loop = hasColor || el.fillImage ? freedrawLoop(el) : null;
         if (loop) {
           const clip = SK.freehand(loop.concat([loop[0]])) + 'Z';
-          if (el.fillStyle === 'solid') ops.push({ t: 'fill', d: clip });
-          else {
-            let lx1 = Infinity, ly1 = Infinity, lx2 = -Infinity, ly2 = -Infinity;
-            for (const p of loop) { lx1 = Math.min(lx1, p[0]); ly1 = Math.min(ly1, p[1]); lx2 = Math.max(lx2, p[0]); ly2 = Math.max(ly2, p[1]); }
+          let lx1 = Infinity, ly1 = Infinity, lx2 = -Infinity, ly2 = -Infinity;
+          for (const p of loop) { lx1 = Math.min(lx1, p[0]); ly1 = Math.min(ly1, p[1]); lx2 = Math.max(lx2, p[0]); ly2 = Math.max(ly2, p[1]); }
+          if (hasColor && el.fillStyle === 'solid') ops.push({ t: 'fill', d: clip });
+          else if (hasColor) {
             const gap = Math.max(6, sw * 5);
             const hr = Math.min(el.roughness || 0, 1);
             let d = SK.hachure(lx2 - lx1, ly2 - ly1, -41, gap, hr, rnd, lx1, ly1);
             if (el.fillStyle === 'cross-hatch') d += SK.hachure(lx2 - lx1, ly2 - ly1, 49, gap, hr, rnd, lx1, ly1);
             ops.push({ t: 'hachure', clip, d, width: Math.max(1, sw * 0.5) });
           }
+          if (el.fillImage) ops.push({ t: 'imgfill', clip, box: { x: lx1, y: ly1, w: lx2 - lx1, h: ly2 - ly1 } });
         }
         ops.push({ t: 'stroke', d: SK.freehand(el.points), width: freedrawWidth(sw), dash: null });
         break;
@@ -638,10 +647,39 @@
     ctx.restore();
   }
 
+  /** Rectangle on es dibuixa una imatge de fons d'element (cover, contain o stretch) dins de box. */
+  function fillImageRect(fit, iw, ih, box) {
+    if (fit === 'stretch') return box;
+    const s = fit === 'contain' ? Math.min(box.w / iw, box.h / ih) : Math.max(box.w / iw, box.h / ih);
+    return { x: box.x + (box.w - iw * s) / 2, y: box.y + (box.h - ih * s) / 2, w: iw * s, h: ih * s };
+  }
+  /** Imatge de fons d'un element, retallada amb la seva forma. */
+  function drawFillImage(ctx, el, op, opts) {
+    const fi = el.fillImage;
+    const e = fi && getImg(fi.fileId, opts.files, opts.onImageLoad);
+    if (!e || !e.ok || !op.box.w || !op.box.h) return;
+    const img = e.img;
+    const iw = img.naturalWidth || 1, ih = img.naturalHeight || 1;
+    ctx.save();
+    ctx.clip(p2d(op, 'clip'), op.rule || 'nonzero');
+    if (fi.fit === 'tile') {
+      if (!e.fpat || e.fpatCtx !== ctx) { e.fpat = ctx.createPattern(img, 'repeat'); e.fpatCtx = ctx; }
+      const s = (fi.scale || 100) / 100;
+      e.fpat.setTransform(new DOMMatrix([s, 0, 0, s, op.box.x, op.box.y]));
+      ctx.fillStyle = e.fpat;
+      ctx.fillRect(op.box.x, op.box.y, op.box.w, op.box.h);
+    } else {
+      const r = fillImageRect(fi.fit, iw, ih, op.box);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, r.x, r.y, r.w, r.h);
+    }
+    ctx.restore();
+  }
+
   function preloadImages(els, files) {
     return Promise.all(
-      els.filter((el) => el.type === 'image').map((el) => new Promise((res) => {
-        const e = getImg(el.fileId, files);
+      els.flatMap((el) => [el.type === 'image' ? el.fileId : null, el.fillImage ? el.fillImage.fileId : null]).filter(Boolean).map((fid) => new Promise((res) => {
+        const e = getImg(fid, files);
         if (!e || e.ok || e.bad) return res();
         e.img.addEventListener('load', () => res(), { once: true });
         e.img.addEventListener('error', () => res(), { once: true });
@@ -731,18 +769,31 @@
     darkImgs.set(key, c);
     return c;
   }
+  /** La imatge (o la seva variant fosca) d'un element imatge, si ja està carregada. */
+  function imageSource(el, theme, files, onload) {
+    const e = getImg(el.fileId, files, onload);
+    if (!e || !e.ok) return null;
+    return el.themed && theme === 'dark' ? darkVariant(e.img, el.fileId) : e.img;
+  }
+  /** Dibuixa la imatge (amb el retall, si en té) dins del rectangle 0,0,w,h. */
+  function blitImage(ctx, img, el, w, h) {
+    const c = el.crop;
+    if (c) {
+      const iw = img.naturalWidth || img.width || 1, ih = img.naturalHeight || img.height || 1;
+      ctx.drawImage(img, c.x * iw, c.y * ih, Math.max(c.w * iw, 0.01), Math.max(c.h * ih, 0.01), 0, 0, w, h);
+    } else ctx.drawImage(img, 0, 0, w, h);
+  }
   function drawImage(ctx, el, theme, opts) {
-    let e = getImg(el.fileId, opts.files, opts.onImageLoad);
-    if (e && e.ok && el.themed && theme === 'dark') e = { ok: true, img: darkVariant(e.img, el.fileId) };
-    if (e && e.ok) {
+    const img = imageSource(el, theme, opts.files, opts.onImageLoad);
+    if (img) {
       if (el.flipX || el.flipY) {
         ctx.save();
         ctx.translate(el.flipX ? el.w : 0, el.flipY ? el.h : 0);
         ctx.scale(el.flipX ? -1 : 1, el.flipY ? -1 : 1);
-        ctx.drawImage(e.img, 0, 0, el.w, el.h);
+        blitImage(ctx, img, el, el.w, el.h);
         ctx.restore();
       } else {
-        ctx.drawImage(e.img, 0, 0, el.w, el.h);
+        blitImage(ctx, img, el, el.w, el.h);
       }
       return;
     }
@@ -833,6 +884,9 @@
         case 'fill':
           ctx.fillStyle = fill;
           ctx.fill(p2d(op, 'd'), op.rule || 'nonzero');
+          break;
+        case 'imgfill':
+          drawFillImage(ctx, el, op, opts);
           break;
         case 'hachure':
           ctx.save();
@@ -965,6 +1019,23 @@
           if (sc === 'transparent') continue;
           g += '<path d="' + op.d + '" fill="none" stroke="' + sc + '" stroke-width="' + op.width +
             '" stroke-linecap="round" stroke-linejoin="round"' + (op.dash ? ' stroke-dasharray="' + op.dash.join(' ') + '"' : '') + '/>';
+        } else if (op.t === 'imgfill') {
+          const fi = el.fillImage, src = fi && files[fi.fileId];
+          if (!src || !op.box.w || !op.box.h) continue;
+          const id = 'pc' + clipN++;
+          g += '<clipPath id="' + id + '"><path d="' + op.clip + '"' + (op.rule ? ' clip-rule="' + op.rule + '"' : '') + '/></clipPath>';
+          const e2 = getImg(fi.fileId, files);
+          const iw = e2 && e2.ok ? e2.img.naturalWidth : 0, ih = e2 && e2.ok ? e2.img.naturalHeight : 0;
+          if (fi.fit === 'tile' && iw && ih) {
+            const s = (fi.scale || 100) / 100, pid = 'pt' + clipN++;
+            g += '<pattern id="' + pid + '" patternUnits="userSpaceOnUse" x="' + n2(op.box.x) + '" y="' + n2(op.box.y) + '" width="' + n2(iw * s) + '" height="' + n2(ih * s) + '">' +
+              '<image href="' + esc(src) + '" width="' + n2(iw * s) + '" height="' + n2(ih * s) + '" preserveAspectRatio="none"/></pattern>' +
+              '<rect x="' + n2(op.box.x) + '" y="' + n2(op.box.y) + '" width="' + n2(op.box.w) + '" height="' + n2(op.box.h) + '" fill="url(#' + pid + ')" clip-path="url(#' + id + ')"/>';
+          } else {
+            const par = fi.fit === 'contain' ? 'xMidYMid meet' : fi.fit === 'stretch' ? 'none' : 'xMidYMid slice';
+            g += '<image href="' + esc(src) + '" x="' + n2(op.box.x) + '" y="' + n2(op.box.y) + '" width="' + n2(op.box.w) + '" height="' + n2(op.box.h) +
+              '" preserveAspectRatio="' + par + '" clip-path="url(#' + id + ')"/>';
+          }
         } else if (op.t === 'hachure') {
           const id = 'pc' + clipN++;
           g += '<clipPath id="' + id + '"><path d="' + op.clip + '"' + (op.rule ? ' clip-rule="' + op.rule + '"' : '') + '/></clipPath>' +
@@ -1004,7 +1075,12 @@
           const flip = el.flipX || el.flipY
             ? ' transform="matrix(' + (el.flipX ? -1 : 1) + ' 0 0 ' + (el.flipY ? -1 : 1) + ' ' + (el.flipX ? n2(el.w) : 0) + ' ' + (el.flipY ? n2(el.h) : 0) + ')"'
             : '';
-          if (src) g += '<image href="' + esc(src) + '" x="0" y="0" width="' + n2(el.w) + '" height="' + n2(el.h) + '" preserveAspectRatio="none"' + flip + '/>';
+          if (src && el.crop) {
+            // Retall: una finestra (viewBox) sobre la imatge sencera, en fraccions
+            const c = el.crop;
+            g += '<g' + flip + '><svg x="0" y="0" width="' + n2(el.w) + '" height="' + n2(el.h) + '" viewBox="' + [c.x, c.y, c.w, c.h].map((v) => +v.toFixed(6)).join(' ') +
+              '" preserveAspectRatio="none"><image href="' + esc(src) + '" x="0" y="0" width="1" height="1" preserveAspectRatio="none"/></svg></g>';
+          } else if (src) g += '<image href="' + esc(src) + '" x="0" y="0" width="' + n2(el.w) + '" height="' + n2(el.h) + '" preserveAspectRatio="none"' + flip + '/>';
         }
       }
       g += '</g>';
@@ -1039,6 +1115,6 @@
     NOTE_FILL, notePad, wrapText, noteLines, noteMinHeight, freedrawLoop, insideFreedraw, insidePath, pathRings, exportFrame,
     polygonPoints, insidePolygonEl, clampSides, shapeSides,
     getOps, getBounds, rawBounds, elCenter, sceneBounds, linearSamples, freedrawWidth,
-    drawElement, drawBackgroundImage, preloadImages, renderToCanvas, toSVG,
+    drawElement, drawBackgroundImage, preloadImages, renderToCanvas, toSVG, imageSource,
   };
 })(window);

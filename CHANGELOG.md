@@ -2,7 +2,31 @@
 
 Totes les versions de Pissarra, de la més nova a la més antiga. Els números segueixen el [versionat semàntic](https://semver.org/lang/ca/): el segon número canvia quan hi ha funcions noves i el tercer, quan hi ha correccions.
 
-## 1.33.0 (actual)
+## 1.39.0 (actual)
+
+- Fletxes i línies en angle recte (secció «Traçat»): només trams horitzontals i verticals, esquiven els altres elements i es tornen a calcular quan es mouen els elements on estan enganxades.
+
+## 1.38.0
+
+- Traç a mà exacte: a més dels tres botons, un camp per escriure'n el valor (de 0 a 10). Retorn als camps de gruix i de traç a mà confirma i torna el teclat a la pissarra.
+
+## 1.37.0
+
+- Gruix del traç exacte: a més dels tres botons, un camp per escriure'l en píxels (de 0,5 a 100).
+
+## 1.36.0
+
+- Mosaic de qualsevol element o selecció: files × columnes, espai entre peces i disposició en graella, maó o encaixada (triangles, hexàgons, rombes i cercles), amb vista prèvia.
+
+## 1.35.0
+
+- Retallar imatges per qualsevol costat (doble clic, Retorn, «Accions» o menú contextual), amb nanses a cantonades i costats, sense perdre la imatge original. Els altres elements es poden retallar convertint-los abans en imatge.
+
+## 1.34.0
+
+- Imatge de fons als elements: formes, polígons, formes fusionades i llapis tancat es poden omplir amb una imatge, retallada amb la forma, amb els ajustos Cobreix, Ajusta, Estira i Mosaic.
+
+## 1.33.0
 
 - Secció «Gir» al panell: angle exacte amb un control lliscant (0°–359°), un camp per escriure els graus i botons d'angles fixos (0°, 30°, 45°, 60°, 90°, 120°, 180° i 270°).
 

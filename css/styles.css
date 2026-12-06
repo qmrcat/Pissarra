@@ -1330,3 +1330,49 @@ dialog#present-dialog { width: min(560px, calc(100vw - 24px)); }
 .rot-num span { font-size: 13px; color: var(--muted); }
 .rot-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 8px; }
 .rot-presets button { min-width: 0; padding: 0 2px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Imatge de fons dels elements ---------- */
+.fimg-top { display: flex; align-items: center; gap: 6px; }
+.fimg-thumb {
+  width: 34px; height: 34px; flex: none; border-radius: 8px; border: 1px solid var(--island-border);
+  background: var(--chip) center / cover no-repeat;
+}
+.fimg-top .fimg-change { margin-top: 0; flex: 1; min-width: 0; justify-content: center; }
+.fimg-top .fimg-remove { flex: none; width: 34px; height: 34px; }
+.fimg-fit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; }
+.fimg-fit button { min-width: 0; padding: 0 4px; }
+.fimg-scale { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.fimg-scale input { flex: 1; min-width: 0; margin: 0; }
+.fimg-scale output { min-width: 3.6em; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- Retall d'imatges ---------- */
+.crop-bar {
+  position: absolute; z-index: 21; display: flex; align-items: center; gap: 8px;
+  padding: 6px 6px 6px 12px; border-radius: 12px; white-space: nowrap;
+}
+.crop-bar svg { width: 18px; height: 18px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: square; flex: none; }
+.crop-bar .crop-label { font-size: 13px; font-weight: 600; margin-right: 4px; }
+.crop-bar .btn { height: 32px; padding: 0 12px; font-size: 13px; }
+:root.presenting #crop-bar, :root.zen #crop-bar { display: none; }
+
+/* ---------- Mosaic de qualsevol element ---------- */
+.array-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+
+/* ---------- Gruix exacte ---------- */
+.sw-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.sw-row .seg { flex-wrap: nowrap; }
+.sw-num { display: flex; align-items: center; gap: 3px; flex: none; margin-left: auto; }
+.sw-num input {
+  width: 54px; height: 32px; padding: 0 6px;
+  border: 1px solid var(--island-border); border-radius: 8px;
+  background: var(--bg); color: var(--text);
+  font: 13px var(--font-ui); font-variant-numeric: tabular-nums; text-align: right;
+  -webkit-user-select: text; user-select: text;
+}
+.sw-num input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.sw-num span { font-size: 12px; color: var(--muted); }
+
+/* ---------- Traçat de les fletxes ---------- */
+.seg-arrowtype { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.seg-arrowtype button { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 0 6px; }
+.seg-arrowtype svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

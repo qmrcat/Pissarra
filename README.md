@@ -2,7 +2,7 @@
 
 Una pissarra blanca virtual inspirada en [Excalidraw](https://excalidraw.com), per fer esbossos, diagrames i esquemes amb aspecte de dibuix fet a mà.
 
-**Versió actual: 1.33.0** · [Registre de canvis](CHANGELOG.md)
+**Versió actual: 1.39.0** · [Registre de canvis](CHANGELOG.md)
 
 Està feta amb **HTML, CSS i JavaScript purs**: sense frameworks i sense cap pas de compilació. L'única llibreria és [polygon-clipping](https://github.com/mfogel/polygon-clipping) (llicència MIT), inclosa dins del projecte, per fusionar formes; l'única cosa externa, opcional, és una lletra de Google Fonts. Només cal obrir `index.html` al navegador.
 
@@ -55,7 +55,18 @@ Està feta amb **HTML, CSS i JavaScript purs**: sense frameworks i sense cap pas
   Els canvis es veuen a l'instant i queden com un sol pas de l'historial en tancar el selector (`Esc`, la creu o un clic fora). Funciona amb ratolí, teclat (fletxes al quadre de color) i dit; al mòbil s'obre com un full a la part inferior.
 - Traç transparent per als rectangles, rombes i el·lipses (per fer formes només amb fons). No s'aplica a línies, fletxes, llapis ni text, perquè quedarien invisibles. Si una forma es queda sense traç ni fons, a l'editor es mostra amb una vora discontínua tènue per poder-la trobar; aquesta vora no surt a les exportacions.
 - Emplenat ratllat, quadriculat o sòlid.
-- Gruix, traç continu / discontinu / puntejat i opacitat.
+- **Gruix** del traç amb tres botons (prim, 1 px; mitjà, 2 px; gruixut, 4 px) o **escrivint-lo** al camp del costat: de 0,5 a 100 px, amb decimals (en passos de 0,5 amb les fletxes del camp). Mentre l'escrius el canvi es veu en directe, i amb `Retorn` (o en sortir del camp) queda desat com un sol pas de l'historial i el teclat torna a la pissarra. Val per a formes, línies, fletxes i llapis, als elements seleccionats i als nous que dibuixis.
+- **Traç a mà** amb tres botons (net, 0; natural, 1; desmanegat, 2) o **escrivint-ne el valor** al camp del costat: de 0 a 10, amb decimals (passos de 0,5 amb les fletxes del camp). Com més alt, més tremola el traç; funciona igual que el camp del gruix.
+- Traç continu / discontinu / puntejat i opacitat.
+- **Mosaic de qualsevol element** (botó de la quadrícula a «Accions», també a la barra d'accions, o «Mosaic…» del menú contextual): repeteix l'element, el grup o la selecció en **files × columnes** (de 1 a 60 cadascuna; fins a 5.000 elements en total). El diàleg té una **vista prèvia** amb els elements de veritat i demana:
+  - **Files** i **Columnes** (l'original és la primera peça, a dalt a l'esquerra; les altres en són còpies).
+  - **Espai** entre peces, en píxels.
+  - **Disposició**: **Graella** (files i columnes alineades), **Maó** (cada fila desplaçada mitja peça) i, si la forma ho permet, **Encaixat**: **triangles** alternats cap amunt i cap avall, **hexàgons** en bresca, **rombes** encaixats i **cercles** al portell (files desplaçades i més juntes). L'encaix es proposa sol (sense espai) quan l'element és un triangle, un hexàgon, un rombe o una el·lipse sense girar.
+  - **Agrupa el mosaic** (per defecte): l'original i les còpies queden en un grup.
+  
+  Les còpies conserven l'estil, la imatge de fons, l'enllaç i les fletxes enganxades entre elements de la mateixa peça; cada còpia té el seu propi traç «a mà». Tot el mosaic queda seleccionat i es desfà amb un sol `Ctrl+Z`. Per als barrets i els espectres hi ha, a més, el mosaic aperiòdic de l'eina Einstein.
+- **Retallar imatges i elements** (retall rectangular per qualsevol costat): amb una imatge seleccionada, **doble clic**, `Retorn`, el botó de retallar d'«Accions» o «Retalla» del menú contextual. Apareix el requadre del retall amb **nanses a les cantonades i als costats**: arrossega-les per treure part de la imatge per l'esquerra, la dreta, dalt o baix (amb `Maj` a les cantonades, es mantenen les proporcions). La part que queda fora es veu esvaïda i, arrossegant l'interior, mous el requadre per triar quina part de la imatge es veu. Es retalla també amb imatges girades o invertides. S'acaba amb **Fet**, `Retorn`, `Esc` o un clic fora; **Restableix** torna a mostrar tota la imatge. El retall **no esborra res**: la imatge original es conserva i es pot tornar a retallar o restablir quan vulguis («Restableix el retall» del menú contextual); tot el retall compta com un sol pas de l'historial. Per retallar **qualsevol altre element** (o diversos), «Retalla (com a imatge)» primer el converteix en imatge (com «Converteix en imatge») i després entra al mode de retall; `Ctrl+Z` ho desfà. El retall es manté en canviar la mida, en exportar a PNG i SVG, en copiar i a la llibreria.
+- **Imatge de fons als elements**: rectangles, el·lipses, rombes, polígons (també les monotesel·les), formes fusionades i traços de llapis tancats es poden **omplir amb una imatge**, retallada amb la forma de l'element. Amb l'element (o diversos) seleccionat, la secció **«Imatge de fons»** del panell (o «Imatge de fons…» del menú contextual) obre el selector de fitxers. Després pots triar com s'ajusta: **Cobreix** (omple tota la forma i retalla el que sobra; per defecte), **Ajusta** (tota la imatge a dins), **Estira** (ocupa tota la caixa sense mantenir les proporcions) o **Mosaic** (la imatge es repeteix, amb un control de **mida** del 10 % al 400 %). La imatge gira, es redimensiona i es mou amb l'element, i sota seu es veu el color de fons, si n'hi ha (útil amb «Ajusta» o amb imatges transparents). Amb imatge, l'interior de la forma es pot clicar per seleccionar-la. Es pot canviar o treure en qualsevol moment (botó de la paperera o «Treu la imatge de fons»), i tot es desfà amb `Ctrl+Z`. Les imatges grans es redueixen a 1.600 px i, si no tenen transparència, es desen en JPEG, per ocupar poc. Surten a les exportacions PNG i SVG (amb `clipPath` i, en mosaic, `pattern`), viatgen amb el dibuix en desar, compartir (si hi inclous les imatges), copiar entre pissarres i a la llibreria. No canvien amb el tema fosc.
 - **Ombres** per a qualsevol element (formes, línies, fletxes, llapis, text, pòsits i imatges): sense ombra, **suau** o **marcada**, des de la secció «Ombra» del panell o del menú contextual. S'aplica als elements seleccionats i queda com a opció per als elements nous que dibuixis després. Els pòsits en guarden una de pròpia: per defecte, ombra suau (es pot treure). L'ombra fa una sola silueta per element (fons i traç junts), surt a les exportacions PNG i SVG (en SVG, amb un filtre `feDropShadow`) i en tema fosc és més intensa perquè es vegi.
 
 **Edició**
@@ -230,6 +241,7 @@ A **Desa a… → Enllaç per compartir → Crea l'enllaç** s'obté un enllaç 
 | Agrupar / Desagrupar | `Ctrl+G` / `Ctrl+Maj+G` |
 | Editar dins d'un grup | Doble clic sobre el grup (`Esc` per sortir-ne) |
 | Editar el text seleccionat | `Retorn` |
+| Retallar la imatge seleccionada (acabar: `Retorn` o `Esc`) | `Retorn` o doble clic |
 | Confirmar el text | `Esc` o `Ctrl+Retorn` |
 | Proporcions fixes / angles de 15° | Mantenir `Maj` mentre es dibuixa |
 | Zoom | `Ctrl` + roda, `Ctrl` + `+` / `−`, `Ctrl+0` (100 %) |
@@ -261,6 +273,16 @@ A macOS, `Ctrl` és `Cmd`.
 
 ### Línies i fletxes corbes
 Selecciona una línia o fletxa: apareixen nanses als extrems i un punt al mig de cada tram. Arrossega el punt del mig per afegir-hi un vèrtex i corbar-la. Fes doble clic sobre un vèrtex per eliminar-lo.
+
+### Fletxes en angle recte (que esquiven els elements)
+A la secció **«Traçat»** del panell (amb l'eina Fletxa o Línia, o amb fletxes seleccionades) tries entre **Recte** (com sempre: una recta, que pots corbar afegint-hi punts) i **En angle**: la fletxa fa només **trams horitzontals i verticals** i **esquiva els altres elements** del camí, com les «fletxes en colze» dels diagrames.
+
+- El camí **es calcula sol** (amb una cerca A* sobre una graella feta amb les vores dels elements, que busca el camí curt amb menys girs), deixant un marge de 24 px al voltant dels elements.
+- Si està enganxada, la fletxa **surt i arriba perpendicular** a la vora: pel costat que mira cap a l'altre extrem o, si l'has deixada prop d'un costat concret, per aquell costat.
+- Quan mous o canvies la mida dels elements enganxats, **el camí es torna a calcular**. Si un altre element es mou a sobre del camí, la fletxa no canvia fins que la tornes a tocar o mous algun dels seus elements.
+- Només es poden arrossegar els **dos extrems** (no hi ha punts intermedis per editar). Si la gires o l'inclines, torna a quedar en angle recte.
+- Canviar de «Recte» a «En angle» (i al revés) es pot fer amb la fletxa seleccionada i es desfà amb `Ctrl+Z`. L'opció es recorda per a les fletxes noves.
+- En importar un fitxer de l'Excalidraw, les seves fletxes en colze (`elbowed`) es converteixen en fletxes en angle.
 
 ### Fletxes i línies enganxades als elements
 Les fletxes i les línies es poden **enganxar** a rectangles, rombes, el·lipses, textos i imatges, de manera que **segueixen l'element** quan el mous, el redimensiones o el gires. Així es poden fer diagrames encadenats (A → B → C → D…): cada element pot tenir tantes fletxes enganxades com calgui.
@@ -306,6 +328,7 @@ pissarra/
 │   └── styles.css    Estils, temes clar i fosc, disseny adaptable
 ├── js/
 │   ├── monotile.js   Monotesel·les aperiòdiques (barret, tortuga, espectre) i generació de mosaics
+│   ├── elbow.js      Camins de les fletxes en angle recte (cerca A* que esquiva els elements)
 │   ├── lib/
 │   │   ├── polygon-clipping.min.js      Operacions entre polígons (unió, resta…), v0.15.7
 │   │   └── polygon-clipping.LICENSE.md  La seva llicència (MIT)
@@ -347,7 +370,7 @@ Els dibuixos es desen en JSON:
 }
 ```
 
-Tipus d'element: `rectangle`, `ellipse`, `diamond`, `polygon` (amb `sides`, de 3 a 24; si és una monotesel·la, `"tile": "hat" | "turtle" | "spectre"` i, si està reflectida, `"tfx": true` i/o `"tfy": true`), amb `sideStrokes` opcional als polígons, rombes i rectangles (un color, `transparent` o `null` per costat), `line`, `arrow`, `freedraw`, `text`, `note` (pòsit), `image` (amb `themed: true` si ve de «Converteix en imatge»), `path` (forma fusionada: `polys` és una llista de polígons amb forats, en coordenades 0–1 de la caixa de l'element) i `frame` (marc, amb `name`; l'ordre de les diapositives és l'ordre dels marcs a la llista). Qualsevol element pot tenir `"shadow": 1` (ombra suau) o `2` (marcada) , `"link": "https://…"` (enllaç) i `"locked": true` (bloquejat); si no en té, no porta el camp.
+Tipus d'element: `rectangle`, `ellipse`, `diamond`, `polygon` (amb `sides`, de 3 a 24; si és una monotesel·la, `"tile": "hat" | "turtle" | "spectre"` i, si està reflectida, `"tfx": true` i/o `"tfy": true`), amb `sideStrokes` opcional als polígons, rombes i rectangles (un color, `transparent` o `null` per costat), `line`, `arrow` (amb `arrowType`: `"straight"` o `"elbow"`, en angle recte), `freedraw`, `text`, `note` (pòsit), `image` (amb `themed: true` si ve de «Converteix en imatge» i, si està retallada, `crop: { x, y, w, h }` en fraccions de la imatge original), `path` (forma fusionada: `polys` és una llista de polígons amb forats, en coordenades 0–1 de la caixa de l'element) i `frame` (marc, amb `name`; l'ordre de les diapositives és l'ordre dels marcs a la llista). Qualsevol element pot tenir `"shadow": 1` (ombra suau) o `2` (marcada) , `"link": "https://…"` (enllaç) i `"locked": true` (bloquejat); si no en té, no porta el camp. Les formes, les formes fusionades i el llapis poden tenir `"fillImage": { "fileId": "…", "fit": "cover" | "contain" | "stretch" | "tile", "scale": 100 }`; la imatge és a `files`, com les de les imatges.
 
 ---
 
@@ -379,7 +402,7 @@ L'única cosa externa és la lletra **Caveat** de Google Fonts, per al text "a m
 ## Limitacions conegudes
 
 - En una selecció de diversos elements on n'hi ha algun de girat, el canvi de mida sempre manté les proporcions (si no, els elements girats es deformarien).
-- Les fletxes enganxades fan el camí recte des del punt veí fins a l'element: no esquiven altres elements ni fan angles rectes automàtics (les «fletxes en colze» de l'Excalidraw).
+- Les fletxes rectes enganxades fan el camí recte des del punt veí fins a l'element; per esquivar elements, fes servir el traçat «En angle». Les fletxes en angle només es tornen a calcular quan canvien els seus extrems o els elements on estan enganxades.
 - El text no s'ajusta automàticament dins d'una forma: el doble clic sobre una forma crea un text centrat, però és un element independent.
 - No hi ha col·laboració en temps real: l'enllaç per compartir envia una còpia del dibuix, no una sessió compartida.
 - La importació d'Excalidraw és bàsica: es conserven el gir, els grups, les imatges invertides i les fletxes enganxades (que apunten al centre de l'element), però s'ignoren els textos lligats a formes i els marcs.

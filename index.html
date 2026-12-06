@@ -379,12 +379,47 @@
         </div>
       </section>
 
+      <section class="prop" data-prop="fillImage">
+        <h3>Imatge de fons</h3>
+        <div id="fimg-empty">
+          <button type="button" class="mosaic-btn" data-action="fill-image" title="Omple la forma amb una imatge">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 15.5l-4.5-4.5-8.5 8.5"/></svg>
+            <span>Tria una imatge…</span>
+          </button>
+        </div>
+        <div id="fimg-set" hidden>
+          <div class="fimg-top">
+            <span class="fimg-thumb" id="fimg-thumb" aria-hidden="true"></span>
+            <button type="button" class="mosaic-btn fimg-change" data-action="fill-image" title="Canvia la imatge"><span>Canvia…</span></button>
+            <button type="button" class="icon-btn fimg-remove" data-action="fill-image-remove" title="Treu la imatge" aria-label="Treu la imatge">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 11v6M14 11v6M6.5 7l1 12a2 2 0 0 0 2 1.8h5a2 2 0 0 0 2-1.8l1-12M9.5 7V4.5h5V7"/></svg>
+            </button>
+          </div>
+          <div class="seg seg-text fimg-fit" role="group" aria-label="Com s'ajusta la imatge">
+            <button type="button" data-fit="cover" title="Omple tota la forma; retalla el que sobra">Cobreix</button>
+            <button type="button" data-fit="contain" title="Tota la imatge a dins de la forma">Ajusta</button>
+            <button type="button" data-fit="stretch" title="Ocupa tota la caixa, sense mantenir les proporcions">Estira</button>
+            <button type="button" data-fit="tile" title="Es repeteix com un mosaic">Mosaic</button>
+          </div>
+          <div class="fimg-scale" id="fimg-scale-row" hidden>
+            <span>Mida</span>
+            <input type="range" id="fimg-scale" min="10" max="400" step="5" value="100" aria-label="Mida de la rajola del mosaic">
+            <output id="fimg-scale-out">100 %</output>
+          </div>
+        </div>
+      </section>
+
       <section class="prop" data-prop="strokeWidth">
         <h3>Gruix</h3>
-        <div class="seg" data-key="strokeWidth">
-          <button type="button" data-value="1" title="Prim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16" stroke-width="1.25"/></svg></button>
-          <button type="button" data-value="2" title="Mitjà"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16" stroke-width="2.5"/></svg></button>
-          <button type="button" data-value="4" title="Gruixut"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16" stroke-width="4.5"/></svg></button>
+        <div class="sw-row">
+          <div class="seg" data-key="strokeWidth">
+            <button type="button" data-value="1" title="Prim (1 px)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16" stroke-width="1.25"/></svg></button>
+            <button type="button" data-value="2" title="Mitjà (2 px)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16" stroke-width="2.5"/></svg></button>
+            <button type="button" data-value="4" title="Gruixut (4 px)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16" stroke-width="4.5"/></svg></button>
+          </div>
+          <label class="sw-num" title="Gruix exacte, en píxels (de 0,5 a 100)">
+            <input type="number" id="sw-input" min="0.5" max="100" step="0.5" inputmode="decimal" aria-label="Gruix del traç, en píxels"><span aria-hidden="true">px</span>
+          </label>
         </div>
       </section>
 
@@ -399,10 +434,15 @@
 
       <section class="prop" data-prop="roughness">
         <h3>Traç a mà</h3>
-        <div class="seg" data-key="roughness">
-          <button type="button" data-value="0" title="Net (arquitecte)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17c4-10 12-10 16 0"/></svg></button>
-          <button type="button" data-value="1" title="Natural (artista)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17c3-9 10-11 16 0M5 16.5c4-8 10-9 14 1"/></svg></button>
-          <button type="button" data-value="2" title="Desmanegat (dibuixant)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17.5c2-6 4-9 7-9s6 4 9 9M5 16c3-8 6-9 9-8s4 4 5.5 9.5"/></svg></button>
+        <div class="sw-row">
+          <div class="seg" data-key="roughness">
+            <button type="button" data-value="0" title="Net (arquitecte) — 0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17c4-10 12-10 16 0"/></svg></button>
+            <button type="button" data-value="1" title="Natural (artista) — 1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17c3-9 10-11 16 0M5 16.5c4-8 10-9 14 1"/></svg></button>
+            <button type="button" data-value="2" title="Desmanegat (dibuixant) — 2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17.5c2-6 4-9 7-9s6 4 9 9M5 16c3-8 6-9 9-8s4 4 5.5 9.5"/></svg></button>
+          </div>
+          <label class="sw-num" title="Quant tremola el traç: 0 és net; 1, natural; 2, desmanegat; fins a 10">
+            <input type="number" id="rough-input" min="0" max="10" step="0.5" inputmode="decimal" aria-label="Traç a mà: quant tremola, de 0 a 10">
+          </label>
         </div>
       </section>
 
@@ -411,6 +451,14 @@
         <div class="seg" data-key="roundness">
           <button type="button" data-value="sharp" title="Rectes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V5h14"/></svg></button>
           <button type="button" data-value="round" title="Arrodonides"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19v-8a6 6 0 0 1 6-6h8"/></svg></button>
+        </div>
+      </section>
+
+      <section class="prop" data-prop="arrowType">
+        <h3>Traçat</h3>
+        <div class="seg seg-text seg-arrowtype" data-key="arrowType">
+          <button type="button" data-value="straight" title="Recte (es pot corbar afegint-hi punts)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19L20 5"/></svg><span>Recte</span></button>
+          <button type="button" data-value="elbow" title="En angle recte: trams horitzontals i verticals que esquiven els elements"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h7V5h9"/></svg><span>En angle</span></button>
         </div>
       </section>
 
@@ -532,6 +580,8 @@
           <button type="button" data-action="link" title="Enllaç — Ctrl+K"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg></button>
           <button type="button" data-action="export-selection" title="Exporta com a imatge — Ctrl+Maj+E · Copia com a PNG — Alt+Maj+C"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 3.5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10"/><path d="M4 16l4.5-4.5 4 4 2-2L20 18"/><path d="M17.5 2.5v6M14.8 5.8l2.7 2.7 2.7-2.7"/></svg></button>
           <button type="button" data-action="rasterize" title="Converteix en imatge"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 15.5l4.5-4.5 4 4 2.5-2.5 6 6"/><circle cx="15.5" cy="9" r="1.6"/></svg></button>
+          <button type="button" data-action="array" title="Mosaic: repeteix la selecció en files i columnes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></button>
+          <button type="button" data-action="crop" title="Retalla (les imatges, amb doble clic o Retorn; la resta es converteix abans en imatge)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v14h14"/><path d="M3 7h14v14"/></svg></button>
           <button type="button" data-action="lib-add" title="Afegeix a la llibreria"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5A1.5 1.5 0 0 1 6 4h12a1.5 1.5 0 0 1 1.5 1.5v6"/><path d="M4.5 5.5v13A1.5 1.5 0 0 0 6 20h6"/><path d="M9 4v16"/><path d="M18 15v6M15 18h6"/></svg></button>
           <button type="button" data-action="lock" title="Bloqueja (no es podrà moure ni seleccionar) — Ctrl+Maj+L"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></button>
           <button type="button" data-action="duplicate" title="Duplica — Ctrl+D"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
@@ -582,6 +632,12 @@
     <button type="button" id="zen-exit" class="island zen-exit" hidden title="Surt del mode zen — Alt+Z">Surt del mode zen</button>
 
     <!-- Enllaç de l'element seleccionat -->
+    <div id="crop-bar" class="island crop-bar" role="toolbar" aria-label="Retall" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v14h14"/><path d="M3 7h14v14"/></svg>
+      <span class="crop-label">Retall</span>
+      <button type="button" class="btn" data-crop="reset" title="Torna a mostrar tota la imatge">Restableix</button>
+      <button type="button" class="btn primary" data-crop="done" title="Acaba el retall — Retorn">Fet</button>
+    </div>
     <div id="link-bar" class="island link-bar" hidden>
       <div class="lb-view" id="lb-view">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>
@@ -788,6 +844,7 @@
             <dt>Gira 90°</dt><dd><kbd>Maj</kbd>+<kbd>R</kbd> · <kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>R</kbd></dd>
             <dt>Inverteix horitzontal / vertical</dt><dd><kbd>Maj</kbd>+<kbd>H</kbd> · <kbd>Maj</kbd>+<kbd>V</kbd></dd>
             <dt>Edita el text</dt><dd>Doble clic o <kbd>Retorn</kbd></dd>
+            <dt>Retalla la imatge</dt><dd>Doble clic o <kbd>Retorn</kbd></dd>
             <dt>Proporcions / angles de 15°</dt><dd><kbd>Maj</kbd> mentre dibuixes</dd>
             <dt>Enganxa una fletxa o línia</dt><dd>Comença-la o acaba-la sobre un element</dd>
             <dt>Dibuixa sense enganxar</dt><dd><kbd>Ctrl</kbd> mentre dibuixes</dd>
@@ -879,6 +936,37 @@
     </form>
   </dialog>
 
+  <!-- Mosaic de qualsevol element: files × columnes -->
+  <dialog id="array-dialog" aria-labelledby="array-title">
+    <form method="dialog" class="dlg">
+      <div class="dlg-head">
+        <h2 id="array-title">Mosaic</h2>
+        <button class="icon-btn" value="close" title="Tanca" aria-label="Tanca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="mosaic-preview"><canvas id="array-preview"></canvas></div>
+      <p class="mosaic-info" id="array-info"></p>
+      <div class="array-fields">
+        <label class="size-field"><span>Files</span><input type="number" id="array-rows" min="1" max="60" step="1" inputmode="numeric"></label>
+        <label class="size-field"><span>Columnes</span><input type="number" id="array-cols" min="1" max="60" step="1" inputmode="numeric"></label>
+        <label class="size-field"><span>Espai (px)</span><input type="number" id="array-gap" min="0" max="1000" step="1" inputmode="numeric"></label>
+      </div>
+      <div class="mosaic-options">
+        <div class="mosaic-row"><span>Disposició</span>
+          <div class="seg seg-text" role="group" aria-label="Disposició" id="array-layout">
+            <button type="button" data-layout="grid" title="Files i columnes alineades">Graella</button>
+            <button type="button" data-layout="brick" title="Cada fila desplaçada mitja peça, com els maons">Maó</button>
+            <button type="button" data-layout="fit" id="array-fit" title="Les peces encaixen segons la seva forma">Encaixat</button>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="array-group" checked> Agrupa el mosaic</label>
+      </div>
+      <div class="dlg-actions">
+        <button class="btn" value="cancel">Cancel·la</button>
+        <button type="button" class="btn primary" id="array-create">Crea</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="new-dialog" aria-labelledby="new-title">
     <form method="dialog" class="dlg dlg-small">
       <h2 id="new-title" class="new-title">Nova pissarra</h2>
@@ -918,12 +1006,14 @@
 
   <input type="file" id="file-open" accept=".json,.pissarra,.excalidraw,.pissarralib,.excalidrawlib,application/json" hidden>
   <input type="file" id="file-image" accept="image/*" hidden>
+  <input type="file" id="file-fill" accept="image/*" hidden>
   <input type="file" id="file-bg" accept="image/*" hidden>
   <input type="file" id="file-lib" accept=".pissarralib,.excalidrawlib,.json,application/json" hidden>
 
   <script src="js/version.js"></script>
   <script src="js/lib/polygon-clipping.min.js"></script>
   <script src="js/monotile.js"></script>
+  <script src="js/elbow.js"></script>
   <script src="js/sketch.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/app.js"></script>

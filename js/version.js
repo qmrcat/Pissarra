@@ -1,7 +1,43 @@
 /* Versió de Pissarra i registre de canvis (es genera juntament amb CHANGELOG.md). */
 window.PissarraVersion = {
-  "version": "1.33.0",
+  "version": "1.39.0",
   "changes": [
+    {
+      "v": "1.39.0",
+      "items": [
+        "Fletxes i línies en angle recte (secció «Traçat»): només trams horitzontals i verticals, esquiven els altres elements i es tornen a calcular quan es mouen els elements on estan enganxades."
+      ]
+    },
+    {
+      "v": "1.38.0",
+      "items": [
+        "Traç a mà exacte: a més dels tres botons, un camp per escriure'n el valor (de 0 a 10). Retorn als camps de gruix i de traç a mà confirma i torna el teclat a la pissarra."
+      ]
+    },
+    {
+      "v": "1.37.0",
+      "items": [
+        "Gruix del traç exacte: a més dels tres botons, un camp per escriure'l en píxels (de 0,5 a 100)."
+      ]
+    },
+    {
+      "v": "1.36.0",
+      "items": [
+        "Mosaic de qualsevol element o selecció: files × columnes, espai entre peces i disposició en graella, maó o encaixada (triangles, hexàgons, rombes i cercles), amb vista prèvia."
+      ]
+    },
+    {
+      "v": "1.35.0",
+      "items": [
+        "Retallar imatges per qualsevol costat (doble clic, Retorn, «Accions» o menú contextual), amb nanses a cantonades i costats, sense perdre la imatge original. Els altres elements es poden retallar convertint-los abans en imatge."
+      ]
+    },
+    {
+      "v": "1.34.0",
+      "items": [
+        "Imatge de fons als elements: formes, polígons, formes fusionades i llapis tancat es poden omplir amb una imatge, retallada amb la forma, amb els ajustos Cobreix, Ajusta, Estira i Mosaic."
+      ]
+    },
     {
       "v": "1.33.0",
       "items": [
