@@ -2,7 +2,7 @@
 
 Una pissarra blanca virtual inspirada en [Excalidraw](https://excalidraw.com), per fer esbossos, diagrames i esquemes amb aspecte de dibuix fet a mà.
 
-**Versió actual: 1.39.0** · [Registre de canvis](CHANGELOG.md)
+**Versió actual: 1.39.1** · [Registre de canvis](CHANGELOG.md)
 
 Està feta amb **HTML, CSS i JavaScript purs**: sense frameworks i sense cap pas de compilació. L'única llibreria és [polygon-clipping](https://github.com/mfogel/polygon-clipping) (llicència MIT), inclosa dins del projecte, per fusionar formes; l'única cosa externa, opcional, és una lletra de Google Fonts. Només cal obrir `index.html` al navegador.
 
@@ -119,7 +119,7 @@ Està feta amb **HTML, CSS i JavaScript purs**: sense frameworks i sense cap pas
 - Ajust del zoom al contingut.
 
 **Fitxers**
-- **Desament automàtic** al navegador (`localStorage`).
+- **Desament automàtic** al navegador: el dibuix va al `localStorage` i les **imatges** (les imatges, les imatges de fons dels elements i la de fons de la pissarra) a **IndexedDB**, que té molt més espai. Les imatges que no fa servir el dibuix s'esborren soles. Els dibuixos desats per versions anteriors (amb les imatges dins del `localStorage`) es passen sols a IndexedDB en obrir-los. Si el navegador no deixa fer servir IndexedDB, es desa tot al `localStorage`, com abans.
 - **Nova pissarra** (al menú): comença una pissarra buida, sense elements, color ni imatge de fons, sense nom de fitxer i amb la vista al 100 %. Si l'actual té elements (o una imatge de fons), primer avisa de quants n'hi ha i ofereix:
   - **Desa-la primer…**: obre «Desa a…» i, quan has desat el fitxer, comença la nova. Si tanques la finestra sense desar, et quedes a la pissarra actual.
   - **Comença sense desar**: la descarta i comença la nova. No es pot desfer, perquè la nova substitueix l'actual en aquest navegador.
@@ -376,7 +376,7 @@ Tipus d'element: `rectangle`, `ellipse`, `diamond`, `polygon` (amb `sides`, de 3
 
 ## Compatibilitat
 
-Navegadors actuals: Chrome, Edge, Firefox i Safari (també a iOS i Android). Fa servir Pointer Events, `Path2D`, `<dialog>` i `localStorage`.
+Navegadors actuals: Chrome, Edge, Firefox i Safari (també a iOS i Android). Fa servir Pointer Events, `Path2D`, `<dialog>`, `localStorage` i IndexedDB.
 
 ---
 
@@ -407,7 +407,7 @@ L'única cosa externa és la lletra **Caveat** de Google Fonts, per al text "a m
 - No hi ha col·laboració en temps real: l'enllaç per compartir envia una còpia del dibuix, no una sessió compartida.
 - La importació d'Excalidraw és bàsica: es conserven el gir, els grups, les imatges invertides i les fletxes enganxades (que apunten al centre de l'element), però s'ignoren els textos lligats a formes i els marcs.
 - «Enganxa» des del menú contextual necessita permís per llegir el porta-retalls. Si el navegador no el dona (o a la vista prèvia dins de Claude), enganxa l'última cosa copiada o retallada a la mateixa pissarra; per enganxar contingut d'altres aplicacions, cal `Ctrl+V`.
-- El desament automàtic depèn de l'espai del navegador (normalment uns 5 MB). Amb moltes imatges grans pot no caber-hi tot; en aquest cas, l'aplicació avisa i convé desar el dibuix a un fitxer.
+- El desament automàtic depèn de l'espai del navegador. Les imatges van a IndexedDB (amb molt d'espai), però la **llibreria** encara es desa al `localStorage` (uns 5 MB): si hi poses moltes imatges grans, pot no caber-hi, i l'aplicació avisa. Com a còpia de seguretat, el millor sempre és desar el dibuix a un fitxer.
 
 ---
 

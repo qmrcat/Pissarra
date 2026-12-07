@@ -356,6 +356,117 @@
     return out;
   }
 
+  /* --- Imatges a IndexedDB ---
+   * El localStorage només té uns 5 MB per pàgina i les imatges (també les de fons dels elements)
+   * l'omplen de seguida. Per això les imatges es desen a IndexedDB, que té molt més espai, i al
+   * localStorage només hi va el dibuix. Si IndexedDB no està disponible, es fa com abans. */
+  const fileDB = (() => {
+    let dbp = null;
+    const open = () => {
+      if (!dbp) {
+        dbp = new Promise((resolve, reject) => {
+          try {
+            const req = indexedDB.open('pissarra', 1);
+            req.onupgradeneeded = () => req.result.createObjectStore('files');
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+            req.onblocked = () => reject(new Error('blocked'));
+          } catch (e) { reject(e); }
+        });
+      }
+      return dbp;
+    };
+    const tx = (mode, fn) => open().then((db) => new Promise((resolve, reject) => {
+      const t = db.transaction('files', mode);
+      const st = t.objectStore('files');
+      let out;
+      Promise.resolve(fn(st, (v) => { out = v; })).catch(reject);
+      t.oncomplete = () => resolve(out);
+      t.onerror = () => reject(t.error);
+      t.onabort = () => reject(t.error || new Error('abort'));
+    }));
+    return {
+      getAll: () => tx('readonly', (st, done) => {
+        const out = {};
+        const req = st.openCursor();
+        req.onsuccess = () => {
+          const c = req.result;
+          if (c) { out[c.key] = c.value; c.continue(); } else done(out);
+        };
+      }),
+      keys: () => tx('readonly', (st, done) => { const r = st.getAllKeys(); r.onsuccess = () => done(r.result.map(String)); }),
+      putMany: (entries) => tx('readwrite', (st) => { for (const [k, v] of entries) st.put(v, k); }),
+      delMany: (keys) => tx('readwrite', (st) => { for (const k of keys) st.delete(k); }),
+    };
+  })();
+  let idbOk = typeof indexedDB !== 'undefined';
+  let idbReady = false; // ja s'han llegit les imatges desades (abans no se'n pot esborrar cap)
+  const idbSaved = new Set(); // imatges que ja són a IndexedDB
+  let idbBusy = false, idbAgain = false;
+  /** Identificadors de totes les imatges que fa servir la pissarra (encara que no s'hagin carregat). */
+  function referencedFileIds() {
+    const ids = new Set();
+    for (const el of S.elements) {
+      if (el.type === 'image' && el.fileId) ids.add(el.fileId);
+      if (el.fillImage) ids.add(el.fillImage.fileId);
+    }
+    if (S.bgImage) ids.add(S.bgImage.fileId);
+    return ids;
+  }
+  async function persistFiles() {
+    if (!idbOk) return;
+    if (idbBusy) { idbAgain = true; return; }
+    idbBusy = true;
+    try {
+      do {
+        idbAgain = false;
+        const refs = referencedFileIds();
+        const add = [];
+        for (const id of refs) if (files[id] && !idbSaved.has(id)) add.push([id, files[id]]);
+        if (add.length) {
+          await fileDB.putMany(add);
+          for (const [id] of add) idbSaved.add(id);
+        }
+        if (idbReady) {
+          const del = [...idbSaved].filter((id) => !refs.has(id));
+          if (del.length) {
+            await fileDB.delMany(del);
+            for (const id of del) idbSaved.delete(id);
+          }
+        }
+      } while (idbAgain);
+    } catch (err) {
+      // Sense IndexedDB (o ple): es torna a desar com abans, dins del localStorage
+      idbOk = false;
+      console.warn('Pissarra: no es poden desar les imatges a IndexedDB', err);
+      saveNow();
+    } finally {
+      idbBusy = false;
+    }
+  }
+  /** Llegeix les imatges desades a IndexedDB i torna a dibuixar quan hi són. */
+  function loadFilesFromDB(legacy) {
+    if (!idbOk) { idbReady = true; return; }
+    fileDB.getAll().then((stored) => {
+      for (const k in stored) {
+        idbSaved.add(k);
+        if (!files[k] && typeof stored[k] === 'string') files[k] = stored[k];
+      }
+      idbReady = true;
+      // Les imatges que encara eren al localStorage (versions anteriors) passen a IndexedDB
+      if (legacy) saveSoon();
+      else persistFiles();
+      updateBgImageUI();
+      fimgThumbId = null;
+      updateProps();
+      requestRender();
+    }).catch((err) => {
+      idbOk = false;
+      idbReady = true;
+      console.warn('Pissarra: IndexedDB no disponible', err);
+    });
+  }
+
   let saveTimer = 0;
   let warnedQuota = false;
   function saveSoon() {
@@ -366,9 +477,11 @@
     const data = {
       v: 1,
       elements: serialize(S.elements),
-      files: sceneFiles(),
+      files: idbOk ? {} : sceneFiles(),
+      filesInDB: idbOk || undefined,
       app: { theme: S.theme, grid: S.grid, view: S.view, style: S.style, locked: S.locked, nudge: S.nudge, background: S.background, recentColors: S.recentColors, bgImage: S.bgImage, fileName: S.fileName, toolbarPos: S.toolbarPos, minimap: S.minimap, zen: S.zen },
     };
+    if (idbOk) persistFiles();
     if (storage.set(JSON.stringify(data))) return;
     // Si no hi cap (imatges grans), es desa almenys el dibuix sense imatges
     data.files = {};
@@ -379,13 +492,16 @@
     }
   }
 
+  let loadedLegacyFiles = false;
   function loadSaved() {
     const raw = storage.get();
     if (!raw) return;
     try {
       const d = JSON.parse(raw);
       if (Array.isArray(d.elements)) S.elements = d.elements.filter(isValidElement);
-      Object.assign(files, sanitizeFiles(d.files));
+      const legacy = sanitizeFiles(d.files);
+      Object.assign(files, legacy);
+      loadedLegacyFiles = Object.keys(legacy).length > 0;
       const a = d.app || {};
       if (a.theme === 'light' || a.theme === 'dark') S.theme = a.theme;
       S.grid = !!a.grid;
@@ -7498,6 +7614,7 @@
    * ========================================================= */
   function init() {
     loadSaved();
+    loadFilesFromDB(loadedLegacyFiles);
     updateDocTitle();
     applyToolbarPos();
     applyZen();

@@ -1,7 +1,13 @@
 /* Versió de Pissarra i registre de canvis (es genera juntament amb CHANGELOG.md). */
 window.PissarraVersion = {
-  "version": "1.39.0",
+  "version": "1.39.1",
   "changes": [
+    {
+      "v": "1.39.1",
+      "items": [
+        "Correcció: les imatges (sobretot les de fons dels elements, que poden ser grans) es perdien entre sessions quan no cabien a l'espai de 5 MB del navegador. Ara les imatges es desen a IndexedDB, amb molt més espai, i els dibuixos antics s'hi passen sols."
+      ]
+    },
     {
       "v": "1.39.0",
       "items": [

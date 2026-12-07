@@ -2,7 +2,11 @@
 
 Totes les versions de Pissarra, de la més nova a la més antiga. Els números segueixen el [versionat semàntic](https://semver.org/lang/ca/): el segon número canvia quan hi ha funcions noves i el tercer, quan hi ha correccions.
 
-## 1.39.0 (actual)
+## 1.39.1 (actual)
+
+- Correcció: les imatges (sobretot les de fons dels elements, que poden ser grans) es perdien entre sessions quan no cabien a l'espai de 5 MB del navegador. Ara les imatges es desen a IndexedDB, amb molt més espai, i els dibuixos antics s'hi passen sols.
+
+## 1.39.0
 
 - Fletxes i línies en angle recte (secció «Traçat»): només trams horitzontals i verticals, esquiven els altres elements i es tornen a calcular quan es mouen els elements on estan enganxades.
 
